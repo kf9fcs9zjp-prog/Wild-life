@@ -35665,6 +35665,10 @@ window.__game = {
     }
     return names;
   },
+  isle: function (k) {
+    if (!ISLE.spawn[k]) { var pc = ISLE.cur; ISLE.cur = k; ISLE.spawn[k] = findLandingSpot(0); ISLE.cur = pc; }
+    applyIsland(k); return ISLE.cur;
+  },
   labAdd: function (obj, x, z) { obj.position.set(x, terrainH(x, z), z); scene.add(obj); return obj; },
   veg2Mushroom: function (s2) { return veg2Mushroom(s2); },
   veg2GiantMushroom: function (s2) { return veg2GiantMushroom(s2); },
