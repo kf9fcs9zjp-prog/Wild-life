@@ -3100,7 +3100,7 @@ body.targeting .toasts{top:calc(env(safe-area-inset-top) + 172px) !important}
       </div>
       <div class="startSaveLine" id="startSaveLine"><span>저장 없음 · 새로 시작해요</span></div>
     </div>
-    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.4 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
+    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.5 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
   </div>
 
   <div class="slotPanel" id="slotPanel">
@@ -8049,8 +8049,683 @@ function bakePropV35(g, scale, mat, smooth) {
 /* 잎 색 — 수관 안에서 조금씩 다른 초록 */
 var LEAF_PAL = [0x5d7f43, 0x6b8c4b, 0x4d6c3c, 0x789a52, 0x546f3a, 0x86a45c];
 
+/* =========================================================
+   🌳 v3.9.5 — 고퀄 지형물 엔진 (바위·나무·야자·덤불·전나무)
+   ---------------------------------------------------------
+   · 잎: CC0 실사 잎 사진 아틀라스(leaf_atlas.png)에서 한 장씩
+         오려 붙인 낱잎 카드 — 도형 느낌 없이 잎맥·반점·결까지 보인다
+   · 껍질: CC0 스캔 나무껍질(참나무/야자/소나무) 타일 텍스처
+   · 바위: Poly Haven CC0 스캔 GLB(rock_07·rock_09·boulder_01)
+   · 정점색으로 잎마다 밝기·색을 조금씩 흔들고 수관 안쪽을 어둡게
+     칠해(가짜 AO) 덩어리감을 준다.
+   ========================================================= */
+var VEG = {
+  on: !/[?&]veg=0/.test((typeof location !== 'undefined' ? location.search : '')),
+  ready: false, loadFail: [], started: false,
+  tex: {}, mat: {}, ph: null,
+  pending: [],                     /* 텍스처 오기 전엔 숨겨 둔 메시 */
+  leafCells: [[14, 8, 229, 496], [320, 8, 129, 496], [531, 8, 219, 496], [816, 8, 161, 496],
+              [42, 520, 173, 496], [308, 520, 152, 496], [537, 520, 207, 496], [806, 520, 181, 496]],
+  atlas: 1024,
+  frondCells: [[0, 0, 256, 512], [256, 0, 256, 512], [512, 0, 256, 512], [768, 0, 256, 512]],
+  fatlas: [1024, 512],
+  rockGLB: { names: ['boulder_01', 'rock_09'], proto: {}, ready: 0, failed: 0 },
+  stats: { trees: 0, palms: 0, bushes: 0, pines: 0, rocks: 0, leaves: 0 }
+};
+
+function vegCellUV(cell, W, H) {
+  var x = cell[0], y = cell[1], w = cell[2], h = cell[3];
+  return { u0: x / W, u1: (x + w) / W, v0: 1 - (y + h) / H, v1: 1 - y / H };
+}
+var VEG_UV = { leaf: [], frond: [] };
+(function () {
+  var i;
+  for (i = 0; i < VEG.leafCells.length; i++) VEG_UV.leaf.push(vegCellUV(VEG.leafCells[i], VEG.atlas, VEG.atlas));
+  for (i = 0; i < VEG.frondCells.length; i++) VEG_UV.frond.push(vegCellUV(VEG.frondCells[i], VEG.fatlas[0], VEG.fatlas[1]));
+})();
+
+/* ---- 텍스처 준비(플레이스홀더 → 실사 로드) ---- */
+(function vegInit() {
+  var c = document.createElement('canvas'); c.width = c.height = 8;
+  var g2 = c.getContext('2d'); g2.fillStyle = '#8d9a68'; g2.fillRect(0, 0, 8, 8);
+  VEG.ph = new THREE.CanvasTexture(c);
+  VEG.mat.leaf = new THREE.MeshLambertMaterial({ map: VEG.ph, alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true, emissive: 0x111a0c });
+  VEG.mat.frond = new THREE.MeshLambertMaterial({ map: VEG.ph, alphaTest: 0.40, side: THREE.DoubleSide, vertexColors: true, emissive: 0x111a0c });
+  VEG.mat.bark = new THREE.MeshLambertMaterial({ map: VEG.ph, side: THREE.DoubleSide, vertexColors: true });
+  VEG.mat.barkPalm = new THREE.MeshLambertMaterial({ map: VEG.ph, side: THREE.DoubleSide, vertexColors: true });
+  VEG.mat.barkPine = new THREE.MeshLambertMaterial({ map: VEG.ph, side: THREE.DoubleSide, vertexColors: true });
+  VEG.mat.berry = new THREE.MeshLambertMaterial({ vertexColors: true });
+  VEG.depthLeaf = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: VEG.ph, alphaTest: 0.45 });
+  VEG.depthFrond = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: VEG.ph, alphaTest: 0.42 });
+})();
+
+function vegCanvasLeafTex() {          /* 텍스처 실패 시 대체 — 초록 잎 덩어리 */
+  var S = 256, c = document.createElement('canvas'); c.width = c.height = S;
+  var g2 = c.getContext('2d');
+  g2.clearRect(0, 0, S, S);
+  for (var i = 0; i < 110; i++) {
+    var x = Math.random() * S, y = Math.random() * S;
+    var r = 8 + Math.random() * 22, a = Math.random() * Math.PI;
+    g2.save(); g2.translate(x, y); g2.rotate(a);
+    g2.fillStyle = 'rgba(' + (60 + Math.random() * 50 | 0) + ',' + (86 + Math.random() * 60 | 0) + ',' + (40 + Math.random() * 30 | 0) + ',1)';
+    g2.beginPath(); g2.ellipse(0, 0, r * 0.45, r, 0, 0, Math.PI * 2); g2.fill();
+    g2.restore();
+  }
+  return new THREE.CanvasTexture(c);
+}
+function vegCanvasBarkTex(base) {      /* 텍스처 실패 시 대체 — 껍질 결 */
+  var S = 128, c = document.createElement('canvas'); c.width = c.height = S;
+  var g2 = c.getContext('2d');
+  g2.fillStyle = base; g2.fillRect(0, 0, S, S);
+  for (var i = 0; i < 260; i++) {
+    g2.strokeStyle = 'rgba(40,32,24,' + (0.05 + Math.random() * 0.14).toFixed(2) + ')';
+    var x = Math.random() * S;
+    g2.beginPath(); g2.moveTo(x, 0);
+    for (var y = 0; y < S; y += 8) g2.lineTo(x + Math.sin(y * 0.1 + i) * 2, y);
+    g2.stroke();
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+function vegTexLoad() {
+  var L = new THREE.TextureLoader();
+  var list = [
+    ['leaf', './assets/props/leaf_atlas.png', [VEG.mat.leaf]],
+    ['frond', './assets/props/frond_atlas.png', [VEG.mat.frond]],
+    ['bark', './assets/props/bark_broad.jpg', [VEG.mat.bark]],
+    ['palm', './assets/props/bark_palm.jpg', [VEG.mat.barkPalm]],
+    ['pine', './assets/props/bark_pine.jpg', [VEG.mat.barkPine]]
+  ];
+  var done = 0;
+  function finish() {
+    done++;
+    if (done < list.length) return;
+    VEG.ready = true;
+    for (var i = 0; i < VEG.pending.length; i++) VEG.pending[i].visible = true;
+    VEG.pending.length = 0;
+    if (VEG.depthLeaf.map === VEG.ph && VEG.tex.leaf) VEG.depthLeaf.map = VEG.tex.leaf;
+    if (VEG.depthFrond.map === VEG.ph && VEG.tex.frond) VEG.depthFrond.map = VEG.tex.frond;
+    VEG.depthLeaf.needsUpdate = true; VEG.depthFrond.needsUpdate = true;
+    if (window.__gameErrors) window.__gameErrors.push('veg:ready');
+  }
+  function apply(key, t, isFallback) {
+    t.wrapS = t.wrapT = (key === 'bark' || key === 'palm' || key === 'pine') ? THREE.MirroredRepeatWrapping : THREE.ClampToEdgeWrapping;
+    if (renderer && renderer.capabilities) t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+    VEG.tex[key] = t;
+    var mats = [];
+    if (key === 'leaf') mats = [VEG.mat.leaf];
+    else if (key === 'frond') mats = [VEG.mat.frond];
+    else if (key === 'bark') mats = [VEG.mat.bark];
+    else if (key === 'palm') mats = [VEG.mat.barkPalm];
+    else mats = [VEG.mat.barkPine];
+    for (var m = 0; m < mats.length; m++) { mats[m].map = t; mats[m].needsUpdate = true; }
+  }
+  for (var i = 0; i < list.length; i++) {
+    (function (key, url) {
+      L.load(url, function (t) { apply(key, t, false); finish(); }, undefined, function () {
+        VEG.loadFail.push(key);
+        var t = (key === 'leaf') ? vegCanvasLeafTex() : vegCanvasBarkTex(key === 'pine' ? '#6b4a3a' : (key === 'palm' ? '#9a958a' : '#6a5a44'));
+        apply(key, t, true);
+        if (window.__gameErrors) window.__gameErrors.push('veg-tex-fail:' + key);
+        finish();
+      });
+    })(list[i][0], list[i][1]);
+  }
+}
+
+/* ---- 바위 GLB ---- */
+function vegRockLoad() {
+  if (typeof THREE === 'undefined' || !THREE.GLTFLoader) return;
+  var L = new THREE.GLTFLoader();
+  var total = VEG.rockGLB.names.length;
+  function tick() {
+    if (VEG.rockGLB.ready + VEG.rockGLB.failed >= total) vegRockRetrofit();
+  }
+  for (var i = 0; i < total; i++) {
+    (function (name) {
+      L.load('./assets/props/' + name + '.glb', function (gltf) {
+        var src = gltf.scene || gltf.scenes[0];
+        src.updateMatrixWorld(true);
+        var bb = new THREE.Box3().setFromObject(src);
+        src.traverse(function (o) {
+          if (o.isMesh) {
+            o.castShadow = true; o.receiveShadow = false;
+            if (o.geometry && o.geometry.attributes && o.geometry.attributes.color) {
+              o.geometry.deleteAttribute('color');
+              o.material.vertexColors = false;
+            }
+            if (o.material) {
+              /* 이 게임은 outputEncoding=Linear 로 그린다 — GLB 의 sRGB 디코드를 끄고
+                 지형·풀과 같은 밝기 대역에 맞춘다 */
+              if (o.material.map) {
+                o.material.map.anisotropy = 4;
+                if (THREE.LinearEncoding !== undefined) o.material.map.encoding = THREE.LinearEncoding;
+              }
+              /* 스캔 바위의 ARM 텍스처는 roughness 까지 어둡게/번들거리게 만든다 —
+                 바위는 거친 돌이므로 roughness 맵을 떼고 매트하게 */
+              o.material.roughness = 0.95;
+              o.material.roughnessMap = null;
+              o.material.metalness = 0;
+              o.material.metalnessMap = null;
+              o.material.color = new THREE.Color(0xf2ece4);
+              o.material.needsUpdate = true;
+            }
+          }
+        });
+        VEG.rockGLB.proto[name] = { scene: src, h: Math.max(0.01, bb.max.y - bb.min.y), minY: bb.min.y,
+          w: Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) };
+        VEG.rockGLB.ready++;
+        if (window.__gameErrors) window.__gameErrors.push('veg-rock:' + name + ':' + (bb.max.y - bb.min.y).toFixed(2));
+        tick();
+      }, undefined, function () {
+        VEG.rockGLB.failed++;
+        if (window.__gameErrors) window.__gameErrors.push('veg-rock-fail:' + name);
+        tick();
+      });
+    })(VEG.rockGLB.names[i]);
+  }
+}
+
+function vegRockBuild(name, targetW, variantSeed) {
+  var p = VEG.rockGLB.proto[name];
+  if (!p) return null;
+  var g = new THREE.Group();
+  var m = p.scene.clone(true);
+  /* 가로 폭 기준으로 맞춘다 — 납작한 스캔 바위를 세로로 늘리면 팬케이크가 된다 */
+  var k = (targetW || 1) / p.w;
+  var sq = 0.82 + ((variantSeed * 7919) % 100) / 100 * 0.36;   /* 0.82~1.18 */
+  var sq2 = 0.86 + ((variantSeed * 3571) % 100) / 100 * 0.28;
+  m.scale.set(k * sq, k * sq2, k);
+  m.position.y = -p.minY * k * sq2;
+  m.rotation.y = (variantSeed * 2.399) % TAU;
+  g.add(m);
+  g.userData.vegRock = true;
+  g.userData.height = p.h * k;
+  return g;
+}
+
+function vegRockRetrofit() {
+  if (typeof nodes === 'undefined' || !nodes) return;
+  for (var i = 0; i < nodes.length; i++) {
+    var n = nodes[i];
+    if (n.kind !== 'rock' || !n.group || !n.group.userData || !n.group.userData.vegPending) continue;
+    var nm = VEG.rockGLB.names[i % VEG.rockGLB.names.length];
+    var built = vegRockBuild(nm, n.group.userData.vegScale || 1, i * 37 + 11);
+    if (!built) continue;
+    while (n.group.children.length) n.group.remove(n.group.children[0]);
+    while (built.children.length) n.group.add(built.children[0]);
+    n.group.userData.vegPending = false;
+    n.group.userData.crownR = 1.05 * (n.group.userData.vegScale || 1);
+    n._meshes = null;
+  }
+}
+
+/* ---- 지오메트리 청크 ---- */
+function vegChunk() { return { p: [], n: [], u: [], c: [] }; }
+function vegVert(ch, x, y, z, nx, ny, nz, u, v, r, g, b) {
+  ch.p.push(x, y, z); ch.n.push(nx, ny, nz); ch.u.push(u, v); ch.c.push(r, g, b);
+}
+function vegGeo(ch) {
+  var list = [];
+  if (ch.p.length) {
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(ch.p, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(ch.n, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(ch.u, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(ch.c, 3));
+    list.push(g);
+  }
+  if (ch.parts) {
+    for (var i = 0; i < ch.parts.length; i++) list.push(ch.parts[i].toNonIndexed());
+  }
+  if (list.length === 1) { list[0].computeBoundingSphere(); return list[0]; }
+  var total = 0, j, k;
+  for (j = 0; j < list.length; j++) total += list[j].attributes.position.count;
+  var pos = new Float32Array(total * 3), nor = new Float32Array(total * 3),
+    uv = new Float32Array(total * 2), col = new Float32Array(total * 3);
+  var off = 0;
+  for (j = 0; j < list.length; j++) {
+    var gg = list[j], n = gg.attributes.position.count;
+    pos.set(gg.attributes.position.array, off * 3);
+    nor.set(gg.attributes.normal.array, off * 3);
+    uv.set(gg.attributes.uv.array, off * 2);
+    col.set(gg.attributes.color.array, off * 3);
+    off += n;
+  }
+  var out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  out.computeBoundingSphere();
+  return out;
+}
+function vegMesh(ch, mat, cast, depth, receive) {
+  var m = new THREE.Mesh(vegGeo(ch), mat);
+  m.castShadow = !!cast;
+  m.receiveShadow = (receive === undefined) ? !!cast : !!receive;
+  if (depth) m.customDepthMaterial = depth;
+  if (!VEG.ready) { m.visible = false; VEG.pending.push(m); }
+  return m;
+}
+
+/* 낱잎 카드 — stem(아래) → tip(위), 잎맥을 따라 살짝 접힌 3열×2행 */
+function vegLeafCard(ch, px, py, pz, dx, dy, dz, sx, sy, sz, len, wid, rect, tint, fold) {
+  var nx = dy * sz - dz * sy, ny = dz * sx - dx * sz, nz = dx * sy - dy * sx;
+  var nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+  nx /= nl; ny /= nl; nz /= nl;
+  var mid = fold * wid;
+  var mx = px + dx * len * 0.5, my = py + dy * len * 0.5, mz = pz + dz * len * 0.5;
+  var tx = px + dx * len, ty = py + dy * len, tz = pz + dz * len;
+  var w2 = wid * 0.5, w2t = w2 * 0.62;
+  var L0 = [px - sx * w2, py - sy * w2, pz - sz * w2];
+  var M0 = [px + nx * mid, py + ny * mid, pz + nz * mid];
+  var R0 = [px + sx * w2, py + sy * w2, pz + sz * w2];
+  var L1 = [tx - sx * w2t, ty - sy * w2t, tz - sz * w2t];
+  var M1 = [mx + nx * mid, my + ny * mid, mz + nz * mid];
+  var R1 = [tx + sx * w2t, ty + sy * w2t, tz + sz * w2t];
+  var u0 = rect.u0, u1 = rect.u1, v0 = rect.v0, v1 = rect.v1, um = (u0 + u1) * 0.5;
+  var r = tint[0], g = tint[1], b = tint[2];
+  function tri(a, b2, c2, ua, va, ub, vb, uc, vc) {
+    var ax = b2[0] - a[0], ay = b2[1] - a[1], az = b2[2] - a[2];
+    var bx = c2[0] - a[0], by = c2[1] - a[1], bz = c2[2] - a[2];
+    var fx = ay * bz - az * by, fy = az * bx - ax * bz, fz = ax * by - ay * bx;
+    var fl = Math.sqrt(fx * fx + fy * fy + fz * fz) || 1;
+    fx /= fl; fy /= fl; fz /= fl;
+    if (fx * nx + fy * ny + fz * nz < 0) { fx = -fx; fy = -fy; fz = -fz; }
+    vegVert(ch, a[0], a[1], a[2], fx, fy, fz, ua, va, r, g, b);
+    vegVert(ch, b2[0], b2[1], b2[2], fx, fy, fz, ub, vb, r, g, b);
+    vegVert(ch, c2[0], c2[1], c2[2], fx, fy, fz, uc, vc, r, g, b);
+  }
+  tri(L0, M0, M1, u0, v0, um, v0, um, v1);
+  tri(L0, M1, L1, u0, v0, um, v1, u0, v1);
+  tri(M0, R0, R1, um, v0, u1, v0, u1, v1);
+  tri(M0, R1, M1, um, v0, u1, v1, um, v1);
+}
+
+/* 관 모양(줄기·가지) — bark UV를 감아 올린다 */
+function vegTube(ch, pts, r0, r1, radial, tubular, uRep, vRep, tint, ridge, seed) {
+  if (pts.length < 2) return;
+  var curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.5);
+  var frames = curve.computeFrenetFrames(tubular, false);
+  var pos = [], nor = [], uv = [], col = [], idx = [];
+  var r = tint[0], g = tint[1], b = tint[2];
+  for (var i = 0; i <= tubular; i++) {
+    var t = i / tubular;
+    var P = curve.getPointAt(t);
+    var N = frames.normals[i], B = frames.binormals[i];
+    var rad = r0 + (r1 - r0) * Math.pow(t, 0.9);
+    for (var j = 0; j <= radial; j++) {
+      var a = (j % radial) / radial * TAU;
+      var ca = Math.cos(a), sa = Math.sin(a);
+      var wob = ridge ? (v35fbm(ca * 1.6 + seed, sa * 1.6 + seed, t * 5.0, 3) - 0.5) * ridge * 1.9 : 0;
+      var rr = rad * (1 + wob);
+      var nx = (N.x * ca + B.x * sa), ny = (N.y * ca + B.y * sa), nz = (N.z * ca + B.z * sa);
+      var nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      pos.push(P.x + nx * rr, P.y + ny * rr, P.z + nz * rr);
+      nor.push(nx / nl, ny / nl, nz / nl);
+      uv.push((j / radial) * uRep, t * vRep);
+      col.push(r, g, b);
+    }
+  }
+  var stride = radial + 1;
+  for (var s2 = 0; s2 < tubular; s2++) {
+    for (var k = 0; k < radial; k++) {
+      var a0 = s2 * stride + k, b0 = a0 + 1, c0 = a0 + stride, d0 = c0 + 1;
+      idx.push(a0, c0, b0, b0, c0, d0);
+    }
+  }
+  var g2 = new THREE.BufferGeometry();
+  g2.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g2.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g2.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g2.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g2.setIndex(idx);
+  g2.computeBoundingSphere();
+  ch.parts = ch.parts || [];
+  ch.parts.push(g2);
+}
+
+function vegTint(shade, warm) {
+  return [shade + warm * 0.5, shade, shade - warm * 0.4];
+}
+
+/* 덩어리(수관) 표면에 낱잎 뿌리기 */
+function vegClumpLeaves(ch, cx, cy, cz, rx, ry, rz, n, sizeMin, sizeMax) {
+  for (var i = 0; i < n; i++) {
+    var u = Math.random() * 2 - 1, th = Math.random() * TAU;
+    var rr = Math.sqrt(Math.max(0, 1 - u * u));
+    var shell = 0.20 + 0.80 * Math.pow(Math.random(), 0.62);
+    var dx0 = rr * Math.cos(th) * shell, dy0 = u * shell, dz0 = rr * Math.sin(th) * shell;
+    var px = cx + dx0 * rx, py = cy + dy0 * ry, pz = cz + dz0 * rz;
+    /* 잎 방향 — 바깥으로, 살짝 위로 */
+    var ox = dx0 * rx, oy = dy0 * ry + 0.30 * ry, oz = dz0 * rz;
+    var ol = Math.sqrt(ox * ox + oy * oy + oz * oz) || 1;
+    var outward = Math.random() < 0.55 ? 1 : 0.15;
+    var dx = ox / ol * outward + (Math.random() - 0.5) * 1.5;
+    var dy = oy / ol * outward + (Math.random() - 0.5) * 1.5 - 0.10;
+    var dz = oz / ol * outward + (Math.random() - 0.5) * 1.5;
+    var dl = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+    dx /= dl; dy /= dl; dz /= dl;
+    /* 잎의 옆축: 방향에 수직, 위쪽 기준 */
+    var sx = dy * 0 - dz * 1, sy = dz * 0 - dx * 0, sz = dx * 1 - dy * 0;
+    sx = dy * 0 - dz * 1; sy = dz * 0 - dx * 0; sz = dx * 1 - dy * 0;
+    var sl = Math.sqrt(sx * sx + sy * sy + sz * sz);
+    if (sl < 0.05) { sx = 1; sy = 0; sz = 0; sl = 1; }
+    sx /= sl; sy /= sl; sz /= sl;
+    /* 방향축 둘레로 roll — 잎마다 다른 각도 */
+    var roll = Math.random() * TAU, cr = Math.cos(roll), sr2 = Math.sin(roll);
+    var bx = dy * sz - dz * sy, by = dz * sx - dx * sz, bz = dx * sy - dy * sx;
+    var s1x = sx * cr + bx * sr2, s1y = sy * cr + by * sr2, s1z = sz * cr + bz * sr2;
+    var len = sizeMin + Math.random() * (sizeMax - sizeMin);
+    var ci = (Math.random() * VEG_UV.leaf.length) | 0;
+    var cell = VEG_UV.leaf[ci];
+    var shade = (0.88 + 0.30 * shell) * (0.92 + Math.random() * 0.16);
+    var tint = vegTint(shade, (Math.random() - 0.5) * 0.12);
+    vegLeafCard(ch, px, py, pz, dx, dy, dz, s1x, s1y, s1z, len, len * 0.60, cell, tint, 0.18);
+    VEG.stats.leaves++;
+  }
+}
+
+/* ---------------- 🌳 활엽수 ---------------- */
+function vegTree(scale) {
+  var out = new THREE.Group();
+  var bark = vegChunk(), leaf = vegChunk();
+  var giant = Math.random() < 0.22;
+  var H = (giant ? 6.0 : 4.3) + Math.random() * (giant ? 2.4 : 1.7);
+  var seed = Math.random() * 90;
+  var baseR = (giant ? 0.34 : 0.25) + Math.random() * 0.10;
+  var bendX = (Math.random() * 2 - 1) * (giant ? 0.8 : 0.45);
+  var bendZ = (Math.random() * 2 - 1) * (giant ? 0.8 : 0.45);
+  var NP = 4, pts = [], i;
+  for (i = 0; i <= NP; i++) {
+    var t = i / NP;
+    pts.push(new THREE.Vector3(bendX * t * t + Math.sin(t * 2.4 + seed) * 0.10,
+      H * t, bendZ * t * t + Math.cos(t * 2.0 + seed) * 0.10));
+  }
+  vegTube(bark, pts, baseR, baseR * 0.30, 12, 7, 1.5, 1.7, [0.84, 0.82, 0.78], 0.22, seed);
+  var nRoot = 3 + ((Math.random() * 3) | 0);
+  for (var rr2 = 0; rr2 < nRoot; rr2++) {
+    var ra = (rr2 / nRoot) * TAU + seed;
+    var rl = baseR * (2.1 + Math.random() * 1.5);
+    vegTube(bark, [
+      new THREE.Vector3(0, baseR * 0.7, 0),
+      new THREE.Vector3(Math.cos(ra) * rl * 0.5, baseR * 0.20, Math.sin(ra) * rl * 0.5),
+      new THREE.Vector3(Math.cos(ra) * rl, -0.14, Math.sin(ra) * rl)
+    ], baseR * 0.46, baseR * 0.06, 5, 3, 1.2, 1.4, [0.74, 0.72, 0.68], 0.14, seed + rr2 * 3);
+  }
+  var clumps = [];
+  var nBr = 5 + ((Math.random() * 3) | 0);
+  for (var b = 0; b < nBr; b++) {
+    var t0 = 0.52 + (b / nBr) * 0.42;
+    var P0 = pts[Math.min(NP, Math.max(1, Math.round(t0 * NP)))].clone();
+    var a0 = (b / nBr) * TAU + seed * 0.6 + Math.random() * 0.5;
+    var outR = (giant ? 1.55 : 1.05) + Math.random() * (giant ? 1.15 : 0.65);
+    var up = (giant ? 1.5 : 1.0) + Math.random() * 1.2;
+    var P1 = new THREE.Vector3(P0.x + Math.cos(a0) * outR * 0.55, P0.y + up * 0.55, P0.z + Math.sin(a0) * outR * 0.55);
+    var P2 = new THREE.Vector3(P0.x + Math.cos(a0) * outR, P0.y + up, P0.z + Math.sin(a0) * outR);
+    vegTube(bark, [P0, P1, P2], baseR * 0.42, baseR * 0.08, 7, 4, 1.2, 1.8, [0.92, 0.90, 0.85], 0.16, seed + b * 5);
+    clumps.push([P0.x + Math.cos(a0) * outR * 0.45, P0.y + up * 0.35, P0.z + Math.sin(a0) * outR * 0.45,
+      (giant ? 1.05 : 0.85) + Math.random() * 0.35, (giant ? 0.80 : 0.65) + Math.random() * 0.25,
+      (giant ? 1.05 : 0.85) + Math.random() * 0.35]);
+    clumps.push([P2.x, P2.y, P2.z,
+      (giant ? 1.65 : 1.30) + Math.random() * (giant ? 0.85 : 0.55),
+      (giant ? 1.25 : 1.00) + Math.random() * 0.45,
+      (giant ? 1.65 : 1.30) + Math.random() * (giant ? 0.85 : 0.55)]);
+  }
+  var topN = giant ? 3 : 2;
+  for (var tp = 0; tp < topN; tp++) {
+    clumps.push([pts[NP].x + (Math.random() - 0.5) * 1.2, H * (0.93 + Math.random() * 0.17), pts[NP].z + (Math.random() - 0.5) * 1.2,
+      1.05 + Math.random() * (giant ? 1.0 : 0.6), 0.80 + Math.random() * 0.40, 1.05 + Math.random() * (giant ? 1.0 : 0.6)]);
+  }
+  var nLeaf = giant ? 2700 : 2050;
+  for (var c = 0; c < clumps.length; c++) {
+    var cl = clumps[c];
+    vegClumpLeaves(leaf, cl[0], cl[1], cl[2], cl[3], cl[4], cl[5], Math.round(nLeaf / clumps.length), 0.16, 0.28);
+  }
+  var spread = 0;
+  for (var c2 = 0; c2 < clumps.length; c2++) {
+    spread = Math.max(spread, Math.abs(clumps[c2][0]) + clumps[c2][3], Math.abs(clumps[c2][2]) + clumps[c2][5]);
+  }
+  out.add(vegMesh(bark, VEG.mat.bark, true, null, false));
+  out.add(vegMesh(leaf, VEG.mat.leaf, true, VEG.depthLeaf));
+  out.scale.setScalar(scale || 1);
+  out.userData.crownR = Math.max(2.1, spread * 0.92);
+  out.userData.vegTree = true;
+  VEG.stats.trees++;
+  return out;
+}
+
+/* ---------------- 🌴 야자수 ---------------- */
+function vegPalm(scale) {
+  var out = new THREE.Group();
+  var bark = vegChunk(), fr = vegChunk();
+  var H = 5.4 + Math.random() * 2.8;
+  var seed = Math.random() * 90;
+  var lean = (0.6 + Math.random() * 0.9) * (Math.random() < 0.5 ? -1 : 1);
+  var leanZ = (Math.random() * 0.7 - 0.35);
+  var r0 = 0.20 + Math.random() * 0.05;
+  var pts = [], i;
+  for (i = 0; i <= 4; i++) {
+    var t = i / 4;
+    pts.push(new THREE.Vector3(lean * t * t * 0.85 + Math.sin(t * 1.9 + seed) * 0.10, H * t, leanZ * t * t * 0.65));
+  }
+  vegTube(bark, [new THREE.Vector3(pts[0].x, -0.08, pts[0].z), pts[1], pts[2], pts[3], pts[4]],
+    r0 * 1.55, r0 * 0.60, 9, 10, 1.0, 9.0, [0.74, 0.72, 0.68], 0.10, seed);
+  var top = pts[4];
+
+  /* 잎 한 장 — 3구간으로 꺾이며 처지고, 잎맥을 따라 접혀 부피가 있다 */
+  function drawFrond(ang, len, wid, lift, droop, cell, yBase) {
+    var segs = 3;
+    var px = top.x + Math.cos(ang) * 0.12, py = yBase, pz = top.z + Math.sin(ang) * 0.12;
+    var dirx = Math.cos(ang), dirz = Math.sin(ang);
+    var sidex = -dirz, sidez = dirx;
+    var shade0 = (cell === VEG_UV.frond[1]) ? 0.98 : 1.06;
+    var tint = vegTint(shade0 * (0.90 + Math.random() * 0.14), (Math.random() - 0.5) * 0.10);
+    for (var s = 0; s < segs; s++) {
+      var t0 = s / segs, t1 = (s + 1) / segs;
+      var sl = len / segs;
+      var dym = lift - droop * (t0 + 0.5) * 0.62;
+      var dl = Math.sqrt(1 + dym * dym);
+      var nx1 = px + dirx / dl * sl, ny1 = py + dym / dl * sl, nz1 = pz + dirz / dl * sl;
+      var w0 = wid * (0.30 + 0.70 * Math.sin(Math.PI * Math.min(1, 0.22 + t0 * 0.85)));
+      var w1 = wid * (0.30 + 0.70 * Math.sin(Math.PI * Math.min(1, 0.22 + t1 * 0.85)));
+      var nr = new THREE.Vector3().crossVectors(new THREE.Vector3(sidex, 0, sidez),
+        new THREE.Vector3(dirx / dl, dym / dl, dirz / dl)).normalize();
+      var v0 = 1 - t0, v1 = 1 - t1;
+      var u0 = cell.u0, u1 = cell.u1, um = (u0 + u1) * 0.5;
+      var fold = 0.18;
+      function fv(ax, ay, az, u, v) {
+        vegVert(fr, ax, ay, az, nr.x, nr.y, nr.z, u, v, tint[0], tint[1], tint[2]);
+      }
+      var l0x = px - sidex * w0, l0y = py + fold * w0, l0z = pz - sidez * w0;
+      var r0x = px + sidex * w0, r0y = py - fold * w0, r0z = pz + sidez * w0;
+      var l1x = nx1 - sidex * w1, l1y = ny1 + fold * w1, l1z = nz1 - sidez * w1;
+      var r1x = nx1 + sidex * w1, r1y = ny1 - fold * w1, r1z = nz1 + sidez * w1;
+      fv(l0x, l0y, l0z, u0, v0); fv(px, py, pz, um, v0); fv(nx1, ny1, nz1, um, v1);
+      fv(l0x, l0y, l0z, u0, v0); fv(nx1, ny1, nz1, um, v1); fv(l1x, l1y, l1z, u0, v1);
+      fv(px, py, pz, um, v0); fv(r0x, r0y, r0z, u1, v0); fv(r1x, r1y, r1z, u1, v1);
+      fv(px, py, pz, um, v0); fv(r1x, r1y, r1z, u1, v1); fv(nx1, ny1, nz1, um, v1);
+      px = nx1; py = ny1; pz = nz1;
+    }
+  }
+
+  var nF = 12 + ((Math.random() * 4) | 0);
+  for (var f = 0; f < nF; f++) {
+    var ang = (f / nF) * TAU + Math.random() * 0.34;
+    var fresh = Math.random() < 0.85;
+    var cell = fresh ? VEG_UV.frond[0] : VEG_UV.frond[1];
+    var len = (fresh ? 3.0 : 2.3) + Math.random() * 1.2;
+    drawFrond(ang, len, len * 0.40, 0.35 + Math.random() * 1.05, 0.32 + Math.random() * 0.55,
+      cell, top.y - 0.02 + Math.random() * 0.22);
+  }
+  /* 어린 잎 — 꼭대기 줄기 끝을 덮는다 */
+  for (var yf = 0; yf < 5; yf++) {
+    var ya = (yf / 5) * TAU + 0.4;
+    var yl = 1.2 + Math.random() * 0.7;
+    drawFrond(ya, yl, yl * 0.40, 1.9 + Math.random() * 0.6, 0.10 + Math.random() * 0.2,
+      VEG_UV.frond[0], top.y - 0.06 + yf * 0.02);
+  }
+
+  /* 코코넛 */
+  var nuts = 2 + ((Math.random() * 3) | 0);
+  for (var nu = 0; nu < nuts; nu++) {
+    var na = Math.random() * TAU, nr2 = 0.15 + Math.random() * 0.13;
+    var bx = top.x + Math.cos(na) * nr2, bz = top.z + Math.sin(na) * nr2, by = top.y - 0.16 - Math.random() * 0.12;
+    var R = 0.10 + Math.random() * 0.03;
+    var col = [0.40 + Math.random() * 0.06, 0.32, 0.17];
+    for (var li = 0; li < 3; li++) {
+      for (var si = 0; si < 6; si++) {
+        (function (li2, si2) {
+          var p0 = Math.PI * (li2 / 3), p1 = Math.PI * ((li2 + 1) / 3);
+          var a0 = (si2 / 6) * TAU, a1 = ((si2 + 1) / 6) * TAU;
+          function sp(a, p) { return [Math.sin(p) * Math.cos(a) * R, Math.cos(p) * R * 1.12, Math.sin(p) * Math.sin(a) * R]; }
+          var q0 = sp(a0, p0), q1 = sp(a1, p0), q2 = sp(a1, p1), q3 = sp(a0, p1);
+          function pv(P) {
+            vegVert(fr, bx + P[0], by + P[1], bz + P[2], P[0], P[1], P[2], 0.5, 0.5, col[0], col[1], col[2]);
+          }
+          pv(q0); pv(q2); pv(q1);
+          pv(q0); pv(q3); pv(q2);
+        })(li, si);
+      }
+    }
+  }
+  out.add(vegMesh(bark, VEG.mat.barkPalm, true, null, false));
+  out.add(vegMesh(fr, VEG.mat.frond, true, VEG.depthFrond));
+  out.scale.setScalar(scale || 1);
+  out.userData.crownR = 1.9;
+  out.userData.vegPalm = true;
+  VEG.stats.palms++;
+  return out;
+}
+
+/* ---------------- 🌿 덤불(열매 덤불) ---------------- */
+function vegBush(scale) {
+  var out = new THREE.Group();
+  var leaf = vegChunk(), berry = vegChunk();
+  var nCl = 4 + ((Math.random() * 3) | 0);
+  var clumps = [], i;
+  for (i = 0; i < nCl; i++) {
+    var a = (i / nCl) * TAU + Math.random() * 0.7;
+    var r = 0.20 + Math.random() * 0.28;
+    clumps.push([Math.cos(a) * r, 0.50 + Math.random() * 0.28, Math.sin(a) * r,
+      0.40 + Math.random() * 0.20, 0.34 + Math.random() * 0.15, 0.40 + Math.random() * 0.20]);
+  }
+  clumps.push([0, 0.70, 0, 0.44, 0.38, 0.44]);
+  for (var c = 0; c < clumps.length; c++) {
+    var cl = clumps[c];
+    vegClumpLeaves(leaf, cl[0], cl[1], cl[2], cl[3], cl[4], cl[5], Math.round(620 / clumps.length), 0.15, 0.26);
+  }
+  var nB = 12 + ((Math.random() * 8) | 0);
+  for (var b = 0; b < nB; b++) {
+    var ca = Math.random() * TAU, cr2 = Math.random() * 0.40;
+    var bx = Math.cos(ca) * cr2, bz = Math.sin(ca) * cr2, by = 0.44 + Math.random() * 0.40;
+    var R = 0.032 + Math.random() * 0.015;
+    var col = [0.40 + Math.random() * 0.08, 0.09 + Math.random() * 0.04, 0.12 + Math.random() * 0.04];
+    for (var li = 0; li < 3; li++) {
+      for (var si = 0; si < 5; si++) {
+        (function (li2, si2) {
+          var p0 = Math.PI * (li2 / 3), p1 = Math.PI * ((li2 + 1) / 3);
+          var a0 = (si2 / 5) * TAU, a1 = ((si2 + 1) / 5) * TAU;
+          function sp(a, p) { return [Math.sin(p) * Math.cos(a) * R, Math.cos(p) * R, Math.sin(p) * Math.sin(a) * R]; }
+          var q0 = sp(a0, p0), q1 = sp(a1, p0), q2 = sp(a1, p1), q3 = sp(a0, p1);
+          function pv(P) { vegVert(berry, bx + P[0], by + P[1], bz + P[2], P[0], P[1], P[2], 0.5, 0.5, col[0], col[1], col[2]); }
+          pv(q0); pv(q2); pv(q1);
+          pv(q0); pv(q3); pv(q2);
+        })(li, si);
+      }
+    }
+  }
+  out.add(vegMesh(leaf, VEG.mat.leaf, true, VEG.depthLeaf));
+  out.add(vegMesh(berry, VEG.mat.berry, false));
+  out.scale.setScalar(scale || 1);
+  out.userData.crownR = 0.95;
+  out.userData.vegBush = true;
+  VEG.stats.bushes++;
+  return out;
+}
+
+/* ---------------- 🌲 전나무(툰드라) ---------------- */
+function vegPine(scale, snowy) {
+  if (snowy === undefined && typeof ISLE !== 'undefined') snowy = (ISLE.cur === 'snow');
+  var out = new THREE.Group();
+  var bark = vegChunk(), nd = vegChunk();
+  var H = 5.4 + Math.random() * 3.2;
+  var seed = Math.random() * 90;
+  var r0 = 0.16 + Math.random() * 0.06;
+  var lean = (Math.random() - 0.5) * 0.30;
+  vegTube(bark, [new THREE.Vector3(0, -0.08, 0), new THREE.Vector3(lean * 0.4, H * 0.42, 0.02),
+    new THREE.Vector3(lean, H * 0.90, 0)], r0 * 1.45, r0 * 0.22, 10, 7, 1.0, 4.5, [0.90, 0.80, 0.72], 0.14, seed);
+  var tiers = 11 + ((Math.random() * 2) | 0);
+  for (var t = 0; t < tiers; t++) {
+    var tf = t / (tiers - 1);
+    var y = H * (0.10 + 0.87 * tf);
+    var rad = (1.95 + Math.random() * 0.45) * Math.pow(1 - tf, 1.10) + 0.16;
+    var cnt = 9 + ((Math.random() * 3) | 0);
+    for (var c = 0; c < cnt; c++) {
+      var ang = (c / cnt) * TAU + t * 0.63 + Math.random() * 0.45;
+      var cell = (snowy && Math.random() < 0.5) ? VEG_UV.frond[3] : VEG_UV.frond[2];
+      var len = rad * (0.80 + Math.random() * 0.45);
+      var wid = len * 0.46;
+      var droop = 0.20 + Math.random() * 0.34 + tf * 0.10;
+      var dirx = Math.cos(ang), dirz = Math.sin(ang);
+      var sidex = -dirz, sidez = dirx;
+      var bx = dirx * 0.06, bz = dirz * 0.06;
+      var tx = dirx * len, tz = dirz * len, ty = y - droop * len;
+      var tint = snowy ? [1.0, 1.03, 1.06] : [0.92, 1.0, 0.90];
+      var u0 = cell.u0, u1 = cell.u1, v0 = 0, v1 = 1;
+      /* 잎맥 방향 법선 */
+      var nx = (dirx * 0 + sidez * (ty - y)) - 0, ny = len * 1.0, nz = -(sidex * (ty - y));
+      var nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      nx /= nl; ny /= nl; nz /= nl;
+      function pv(px, py, pz, u, v) { vegVert(nd, px, py, pz, nx, ny, nz, u, v, tint[0], tint[1], tint[2]); }
+      pv(bx - sidex * wid * 0.5, y, bz - sidez * wid * 0.5, u0, v0);
+      pv(bx + sidex * wid * 0.5, y, bz + sidez * wid * 0.5, u1, v0);
+      pv(tx, ty, tz, (u0 + u1) * 0.5, v1);
+      pv(bx - sidex * wid * 0.5, y, bz - sidez * wid * 0.5, u0, v0);
+      pv(tx, ty, tz, (u0 + u1) * 0.5, v1);
+      pv(bx + sidex * wid * 0.5, y, bz + sidez * wid * 0.5, u1, v0);
+      /* 가지 끝을 덮는 한 장 더 (위에서 볼 때 빈틈이 없게) */
+      pv(bx - sidex * wid * 0.28, y + wid * 0.22, bz - sidez * wid * 0.28, u0, v0);
+      pv(tx * 0.92, ty + 0.10, tz * 0.92, (u0 + u1) * 0.5, v1);
+      pv(bx + sidex * wid * 0.28, y + wid * 0.22, bz + sidez * wid * 0.28, u1, v0);
+    }
+  }
+  /* 꼭대기 — 마지막 층의 짧은 잎이 줄기 끝을 덮는다(look: 위로 뾰족) */
+  out.add(vegMesh(bark, VEG.mat.barkPine, true, null, false));
+  out.add(vegMesh(nd, VEG.mat.frond, true, VEG.depthFrond));
+  out.scale.setScalar(scale || 1);
+  out.userData.crownR = 1.75;
+  out.userData.vegPine = true;
+  VEG.stats.pines++;
+  return out;
+}
+
+/* ---------------- 🪨 바위 (스캔 GLB) ---------------- */
+function vegRock(scale) {
+  if (VEG.rockGLB.ready > 0) {
+    var s0 = scale || 1;
+    /* 배치 배율(0.7~1.9)을 실제 폭(m)으로 옮기고, 폭에 맞는 스캔 바위를 고른다
+       — 작은 조약돌을 억지로 키우면 면이 각져 보이므로 등급을 나눈다 */
+    var w = 0.45 + (s0 - 0.7) * 1.15 + Math.random() * 0.15;
+    var n = w < 0.58 ? 'rock_09' : 'boulder_01';
+    var built = vegRockBuild(n, w, VEG.stats.rocks * 37 + 7);
+    if (built) { VEG.stats.rocks++; built.userData.crownR = Math.max(0.6, w * 0.7); return built; }
+  }
+  var g = new THREE.Group();
+  g.add(new THREE.Mesh(v35RockGeo(Math.random() * 70, 2), MAT35.rock));
+  g.userData.vegPending = true;
+  g.userData.vegScale = scale || 1;
+  VEG.stats.rocks++;
+  return g;
+}
+
+vegTexLoad();
+vegRockLoad();
+
 /* ================= 🌳 활엽수 (v3.5) ================= */
 function makeTree(scale) {
+  if (VEG.on) return vegTree(scale);
   var g = new THREE.Group();
   var giant = Math.random() < 0.22;
   var H = (giant ? 6.2 : 4.4) + Math.random() * (giant ? 2.6 : 1.8);   // 줄기 높이
@@ -8157,6 +8832,7 @@ function makeTree(scale) {
 
 /* ================= 🌴 야자수 (v3.5) ================= */
 function makePalm(scale) {
+  if (VEG.on) return vegPalm(scale);
   var g = new THREE.Group();
   var H = 5.6 + Math.random() * 2.6;
   var seed = Math.random() * 90;
@@ -8230,6 +8906,7 @@ function makePalm(scale) {
 
 /* ================= 🌲 소나무/전나무 (v3.5) ================= */
 function makePine(scale) {
+  if (VEG.on) return vegPine(scale);
   var g = new THREE.Group();
   var H = 5.4 + Math.random() * 3.0;
   var seed = Math.random() * 90;
@@ -8298,6 +8975,7 @@ function v35RockGeo(seed, detail) {
   return g;
 }
 function makeRock(scale) {
+  if (VEG.on) return vegRock(scale);
   var g = new THREE.Group();
   var seed = Math.random() * 80;
   var main = new THREE.Mesh(v35RockGeo(seed, 2), MAT.rockBake);
@@ -8330,6 +9008,7 @@ function makeRock(scale) {
 
 /* ================= 🌿 덤불 (v3.5) ================= */
 function makeBush(scale) {
+  if (VEG.on) return vegBush(scale);
   var g = new THREE.Group();
   var clumps = 9 + Math.floor(Math.random() * 5);
   for (var i = 0; i < clumps; i++) {
@@ -33713,6 +34392,13 @@ function ccWire() {
 
 window.__game = {
   S: S, player: player,
+  /* 🌿 v3.9.5 지형물 검수용 */
+  veg: (typeof VEG !== 'undefined' ? VEG : null),
+  vegTree: function (s2) { return (typeof vegTree === 'function' ? vegTree(s2) : null); },
+  vegPalm: function (s2) { return (typeof vegPalm === 'function' ? vegPalm(s2) : null); },
+  vegBush: function (s2) { return (typeof vegBush === 'function' ? vegBush(s2) : null); },
+  vegPine: function (s2, sn) { return (typeof vegPine === 'function' ? vegPine(s2, sn) : null); },
+  vegRock: function (s2) { return (typeof vegRock === 'function' ? vegRock(s2) : null); },
   /* 섬을 옮기면 배열이 바뀌므로 항상 지금 섬의 것을 돌려준다 */
   get nodes() { return nodes; },
   get dinos() { return dinos; },
@@ -42856,7 +43542,7 @@ try { sndLoad(); } catch (e) { }
 (function () {
   var f = $id('startFoot');
   if (!f) return;
-  f.innerHTML = 'WILD LIFE · v3.9.4 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 초록 버튼/Space';
+  f.innerHTML = 'WILD LIFE · v3.9.5 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 초록 버튼/Space';
 })();
 
 /* ── 8) 검수 API ─────────────────────────────────────────────── */
