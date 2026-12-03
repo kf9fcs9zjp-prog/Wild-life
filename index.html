@@ -48494,7 +48494,7 @@ function v3910MaskBuild() {
     }
     var w = wm / W * S;
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    var passes = [[1.30, 0.18], [1.10, 0.40], [0.92, 0.75], [0.74, 1.0]];
+    var passes = [[1.10, 0.16], [0.98, 0.38], [0.86, 0.78], [0.70, 1.0]];
     for (var p = 0; p < passes.length; p++) {
       ctx.strokeStyle = 'rgba(255,255,255,' + passes[p][1] + ')';
       ctx.lineWidth = w * passes[p][0];
@@ -48630,7 +48630,7 @@ function v3910GroundInstall() {
           /* ── 흙길 ── */
           'float _pv = _mk.r * uPathOn;',
           'float _edge = (_n1 - 0.5) * 0.34 + (_n2 - 0.5) * 0.30;',
-          '_pv = smoothstep(0.48, 0.66, _pv + _edge) * _gw;',
+          '_pv = smoothstep(0.52, 0.70, _pv + _edge) * _gw;',
           'vec4 _s1 = texture2D(uTexDirt, _wuv * 0.29 + vec2(0.31, 0.07));',
           'vec4 _s2 = texture2D(uTexDirt, _wuv * 1.55 + vec2(0.61, 0.43));',
           'float _grain = _s1.r * 0.62 + _s2.g * 0.38;',
@@ -48909,12 +48909,12 @@ function v3910GrassBuild(isle) {
     if (dryOrSnow(x, z, 0.30)) continue;
     if (nearRiver(x, z, 2.0)) continue;
     var pv = isHome ? v3910MaskAt(x, z) : 0;
-    if (pv > 0.55 + (Math.random() - 0.5) * 0.18) continue;
-    var nearPath = pv > 0.14;
+    if (pv > 0.68 + (Math.random() - 0.5) * 0.16) continue;
+    var nearPath = pv > 0.20;
     var sw = 0.60 + Math.random() * 0.38;
     var sh = 0.48 + Math.random() * 0.26;
     if (isle === 'jungle') sh *= 1.28;
-    if (nearPath) sh *= (1 - Math.min(0.62, pv * 1.15));
+    if (nearPath) sh *= (1 - Math.min(0.68, pv * 1.10));
     dummy.position.set(x, h - 0.03, z);
     dummy.rotation.set((Math.random() - 0.5) * 0.10, Math.random() * TAU, (Math.random() - 0.5) * 0.10);
     dummy.scale.set(sw, sh, sw);
