@@ -3290,7 +3290,7 @@ body.targeting .toasts{top:calc(env(safe-area-inset-top) + 172px) !important}
       </div>
       <div class="startSaveLine" id="startSaveLine"><span>저장 없음 · 새로 시작해요</span></div>
     </div>
-    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.13 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
+    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.14 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
   </div>
 
   <div class="slotPanel" id="slotPanel">
@@ -35889,9 +35889,9 @@ function ccWire() {
    · 남캐(m)는 기존 hero.glb + 절차 두상 경로 그대로.
    ========================================================================== */
 var V398 = {
-  ver: '3.9.8',
+  ver: '3.9.14',
   on: true,
-  file: 'hero_female_ai.glb',
+  file: 'hero_female_v8.glb',
   scale: 1.12,         /* 인게임 배율 — heroBodyScale 위에 곱한다(1.63 m → 1.83 m, 기존 여캐 키에 맞춤) */
   headR: 0.15          /* 모자 착용 높이 기준(머리 반지름) */
 };
@@ -45621,7 +45621,7 @@ try {
 (function () {
   var f = $id('startFoot');
   if (!f) return;
-  f.innerHTML = 'WILD LIFE · v3.9.13 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
+  f.innerHTML = 'WILD LIFE · v3.9.14 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
 })();
 
 /* ── 8) 검수 API ─────────────────────────────────────────────── */
@@ -50215,6 +50215,590 @@ window.__game.v3910 = {
     return { x: x, z: z, mode: mode || 'camp' };
   }
 };
+
+/* ==========================================================================
+   🦖 WILD LIFE v3.9.14 — AI 3D 공룡 5종
+     (랩터 · 스테고사우루스 · 프테라노돈 · 티라노사우루스 · 브라키오사우루스)
+   --------------------------------------------------------------------------
+   · 에셋: work/dinos_ai3d/{raptor,stego,ptero,trex,brachio}_rig.glb
+     Hunyuan3D-2.1 정식 AI 텍스처 + 자체 리깅.
+     5클립(Idle/Walk/Run/Attack/Death) · 발 y=0 · 중심 x/z=0 · +Z 정면 ·
+     약 4만 삼각형 · PBR baseColor 2048² (metallic 0 / roughness 0.75)
+   · v3.9 트리케라톱스(trikeGLB) 방식 그대로:
+     종별 로더 → 정규화(키·접지·정면) → 스폰/이미 서 있는 개체 교체(retrofit)
+     → AnimationMixer 5클립 컨트롤러. 로드 전·실패 시엔 기존 절차 모델 유지.
+   · 인게임 크기는 기존 절차 모델과 같은 키로 맞춘다(스폰 배율이 그 위에 곱해짐):
+     랩터 1.55 m · 스테고 2.90 m · 프테라노돈 1.60 m · 티라노 4.20 m · 브라키오 8.05 m
+     (브라키오는 스폰 단계에서 0.78배가 곱해져 최종 6.28 m — 기존과 동일)
+   · Attack 클립의 머리 내려찍기 프레임(u≈0.55 = 0.93초)에 게임 피해가 닿도록
+     strikeT 를 배속으로 역산한다(트리케 impactT 0.86 과 같은 방식).
+   · Death 는 LoopOnce + clampWhenFinished 로 쓰러진 자세 유지. 게임 공통
+     '그룹 90도 기울이기'는 이 3종에서 끈다(클립과 겹치지 않게).
+   ========================================================================== */
+var V3914_DINO = {
+  raptor: {
+    kind: 'raptor', url: './assets/dinos/raptor_ai.glb', targetH: 1.55,
+    impact: 0.93, atkTs: 2.00, idleTs: 1.00, walkMin: 0.62, walkMax: 1.15,
+    runTh: 2.30, runMin: 1.10, runMax: 1.85, deathTs: 1.05, mass: 0.42,
+    ready: false, failed: false, err: '', proto: null, clips: [], dims: null,
+    retrofitted: 0, info: { tris: 0, bones: 0 }
+  },
+  stego: {
+    kind: 'stego', url: './assets/dinos/stego_ai.glb', targetH: 2.90,
+    impact: 0.93, atkTs: 1.55, idleTs: 0.82, walkMin: 0.55, walkMax: 1.00,
+    runTh: 1.90, runMin: 1.00, runMax: 1.50, deathTs: 0.95, mass: 1.35,
+    ready: false, failed: false, err: '', proto: null, clips: [], dims: null,
+    retrofitted: 0, info: { tris: 0, bones: 0 }
+  },
+  ptero: {
+    kind: 'ptero', url: './assets/dinos/ptero_ai.glb', targetH: 1.60,
+    impact: 0.93, atkTs: 1.90, idleTs: 0.95, walkMin: 0.60, walkMax: 1.10,
+    runTh: 2.00, runMin: 1.10, runMax: 1.70, deathTs: 1.00, mass: 0.50,
+    ready: false, failed: false, err: '', proto: null, clips: [], dims: null,
+    retrofitted: 0, info: { tris: 0, bones: 0 }
+  },
+  trex: {
+    kind: 'trex', url: './assets/dinos/trex_ai.glb', targetH: 4.20,
+    impact: 0.93, atkTs: 1.75, idleTs: 0.95, walkMin: 0.55, walkMax: 1.05,
+    runTh: 2.60, runMin: 1.05, runMax: 1.60, deathTs: 0.90, mass: 3.20,
+    ready: false, failed: false, err: '', proto: null, clips: [], dims: null,
+    retrofitted: 0, info: { tris: 0, bones: 0 }
+  },
+  brachio: {
+    kind: 'brachio', url: './assets/dinos/brachio_ai.glb', targetH: 8.05,
+    impact: 0.93, atkTs: 1.35, idleTs: 0.80, walkMin: 0.50, walkMax: 0.92,
+    runTh: 1.60, runMin: 0.90, runMax: 1.25, deathTs: 0.85, mass: 5.00,
+    ready: false, failed: false, err: '', proto: null, clips: [], dims: null,
+    retrofitted: 0, info: { tris: 0, bones: 0 }
+  }
+};
+var V3914_KINDS = ['raptor', 'stego', 'ptero', 'trex', 'brachio'];
+var V3914_QA = { last: {} };
+var V3914_STARTED = {};
+
+/* ---------- 1) 로드 (종별 1회 · 1.2초 간격으로 나눠 모바일 데이터를 배분) ---------- */
+function v3914Start(only) {
+  var list = only ? [only] : V3914_KINDS;
+  for (var n = 0; n < list.length; n++) {
+    (function (kind, delay) {
+      var E = V3914_DINO[kind];
+      if (!E || V3914_STARTED[kind]) return;
+      V3914_STARTED[kind] = true;
+      setTimeout(function () { v3914Load(kind); }, delay);
+    })(list[n], n * 1200);
+  }
+}
+function v3914Load(kind) {
+  var E = V3914_DINO[kind];
+  if (!E || E.ready || E.failed || E.loading) return;
+  if (typeof THREE === 'undefined' || typeof THREE.GLTFLoader !== 'function' || !THREE.SkeletonUtils) {
+    E.failed = true; E.err = 'no-loader';
+    return;
+  }
+  E.loading = true;
+  var L = new THREE.GLTFLoader();
+  L.load(E.url, function (g) {
+    E.loading = false;
+    try {
+      v3914Prepare(kind, g);
+      E.ready = true;
+      E.retrofitted = v3914Retrofit(kind);
+      if (window.__gameErrors) window.__gameErrors.push('v3914:' + kind + ':ready:' + E.retrofitted);
+    } catch (e) {
+      E.failed = true; E.err = String(e && e.message || e);
+      if (window.__gameErrors) window.__gameErrors.push('v3914:' + kind + ':prep:' + E.err);
+    }
+  }, undefined, function (err) {
+    E.loading = false;
+    E.failed = true;
+    E.err = String(err && err.message || err);
+    if (window.__gameErrors) window.__gameErrors.push('v3914:' + kind + ':load:' + E.err);
+  });
+}
+
+/* ---------- 2) 정규화 — 발 y=0 · 좌우 중심 · targetH · +Z 정면 ---------- */
+function v3914Prepare(kind, gltf) {
+  var E = V3914_DINO[kind];
+  var src = gltf.scene || (gltf.scenes && gltf.scenes[0]);
+  if (!src) throw new Error('no-scene');
+  var root = THREE.SkeletonUtils.clone(src);
+  root.updateMatrixWorld(true);
+  var box = new THREE.Box3().setFromObject(root);
+  var rawH = Math.max(0.0001, box.max.y - box.min.y);
+  var k = E.targetH / rawH;
+
+  var shift = new THREE.Group();
+  shift.add(root);
+  /* x 만 중심으로 — 긴 꼬리 때문에 z 를 bbox 중심으로 옮기면 몸통이 앞으로 쏠린다.
+     제작 원점(골반·척추)이 z=0 이므로 그대로 둔다. */
+  root.position.set(-(box.min.x + box.max.x) * 0.5, -box.min.y, 0);
+
+  var scaled = new THREE.Group();
+  scaled.add(shift);
+  scaled.scale.setScalar(k);
+
+  /* 내 연출용(숙임·젖힘) — 게임 회전과 분리 */
+  var pose = new THREE.Group();
+  pose.name = 'v3914pose';
+  pose.add(scaled);
+  pose.updateMatrixWorld(true);
+
+  /* 등 높이 실측 — 이름표·탑승 좌석·체력바 위치 */
+  var backTop = 0;
+  try { backTop = hqBackTopOf(pose, 0.10, Math.max(0.30, E.targetH * 0.14)) || 0; } catch (e) { }
+  if (!(backTop > E.targetH * 0.35)) backTop = E.targetH * 0.72;
+
+  E.dims = {
+    height: E.targetH,
+    backY: backTop,
+    backZ: 0.10,
+    seatY: Math.min(backTop - 0.20, E.targetH * 0.70),
+    radius: Math.max(0.50, E.targetH * 0.36)
+  };
+
+  var verts = 0, tris = 0, bones = 0;
+  pose.traverse(function (o) {
+    if (o.isBone) bones++;
+    if (!o.isMesh && !o.isSkinnedMesh) return;
+    if (o.geometry && o.geometry.attributes && o.geometry.attributes.position) verts += o.geometry.attributes.position.count;
+    if (o.geometry && o.geometry.index) tris += o.geometry.index.count / 3;
+    o.castShadow = !MOBILE;
+    o.receiveShadow = false;
+    o.frustumCulled = false;
+    var list = Array.isArray(o.material) ? o.material : [o.material];
+    for (var i = 0; i < list.length; i++) {
+      var m = list[i];
+      if (!m) continue;
+      m.metalness = 0.0;
+      m.roughness = 0.80;
+      if (m.map) {
+        /* 이 게임은 outputEncoding=Linear — GLB 의 sRGB 디코드를 끄고 지형과 밝기를 맞춘다 */
+        if (THREE.LinearEncoding !== undefined) m.map.encoding = THREE.LinearEncoding;
+        m.map.anisotropy = (renderer && renderer.capabilities) ? Math.min(4, renderer.capabilities.getMaxAnisotropy()) : 4;
+      }
+      m.needsUpdate = true;
+    }
+  });
+  E.info = { tris: Math.round(tris), verts: verts, bones: bones };
+  E.clips = gltf.animations || [];
+  E.proto = { scene: pose, dims: E.dims };
+}
+
+/* ---------- 3) 개체용 빌드 ---------- */
+function v3914Build(kind) {
+  var E = V3914_DINO[kind];
+  if (!E || !E.ready || !E.proto) return null;
+  var root = THREE.SkeletonUtils.clone(E.proto.scene);
+  var outer = new THREE.Group();
+  outer.add(root);
+  var poseG = null, body = null, bones = {};
+  root.traverse(function (o) {
+    if (o.name === 'v3914pose') poseG = o;
+    if (o.isBone) bones[o.name] = o;
+    if (!body && (o.isSkinnedMesh || o.isMesh)) body = o;
+  });
+  var mixer = new THREE.AnimationMixer(root);
+  var acts = {};
+  var clips = E.clips;
+  for (var i = 0; i < clips.length; i++) {
+    var a = mixer.clipAction(clips[i]);
+    a.setLoop(THREE.LoopRepeat, Infinity);
+    a.clampWhenFinished = false;
+    a.setEffectiveWeight(0);
+    a.enabled = true;
+    acts[clips[i].name] = a;
+  }
+  if (acts.Idle) { acts.Idle.setEffectiveWeight(1); acts.Idle.setEffectiveTimeScale(E.idleTs); acts.Idle.play(); }
+  var D = E.dims;
+  return {
+    group: outer, mesh: body, body: body, bones: bones,
+    boneList: Object.keys(bones), legs: [], head: bones.head || null, tail: bones.tail1 || null,
+    height: D.height, backY: D.backY, backZ: D.backZ, seatY: D.seatY, radius: D.radius,
+    skinned: true, tune: null, glb: true, v3914: true, pose: poseG,
+    glbAnim: {
+      mixer: mixer, acts: acts, cur: 'Idle', atkOn: 0, dead: 0, v3914: true,
+      root: root, pose: poseG, bones: bones, deathOn: 0,
+      voiceT: 1.5 + Math.random() * 4, hurtPh: Math.random() * 6.28
+    }
+  };
+}
+
+/* ---------- 4) 이미 서 있는 개체에 적용 ---------- */
+function v3914Apply(d) {
+  if (!d) return false;
+  var E = V3914_DINO[d.kind];
+  if (!E || !E.ready || !E.proto) return false;
+  if (d.glbAnim && d.glbAnim.v3914) return false;
+  var built = v3914Build(d.kind);
+  if (!built) return false;
+  /* 이름표·체력바 스프라이트는 남기고 형체만 교체 */
+  for (var i = d.group.children.length - 1; i >= 0; i--) {
+    var c = d.group.children[i];
+    if (c.isSprite) continue;
+    d.group.remove(c);
+  }
+  var sc = d.scale || 1;
+  built.group.scale.setScalar(sc);
+  d.group.add(built.group);
+  built.height *= sc; built.radius *= sc; built.backY *= sc; built.seatY *= sc;
+  try {
+    if (d.parts && d.parts.mesh && d.parts.mesh.geometry && !d.parts.hq && !d.parts.glb) d.parts.mesh.geometry.dispose();
+  } catch (e) { }
+  d.parts = built;
+  d.skinned = true;
+  d.v3914 = 1;
+  d.glbAnim = built.glbAnim;
+  if (d.speciesTag) d.speciesTag.position.y = built.height + 0.9;
+  if (d.tag) d.tag.position.y = built.height + (d.tag.scale.y * 0.45);
+  if (d.hpBg) d.hpBg.position.y = (d.tag ? d.tag.position.y : built.height + 1.2) + 0.30;
+  if (d.hpFill) d.hpFill.position.y = (d.hpBg ? d.hpBg.position.y : built.height + 1.5) + 0.02;
+  return true;
+}
+
+function v3914Retrofit(kind) {
+  if (typeof dinos === 'undefined' || !dinos) return 0;
+  var n = 0;
+  for (var i = 0; i < dinos.length; i++) {
+    if (dinos[i].kind === kind) { if (v3914Apply(dinos[i])) n++; }
+  }
+  return n;
+}
+
+/* ---------- 5) 클립 전환 ---------- */
+function v3914Clip(g, name, fade) {
+  var next = g.acts[name];
+  if (!next) return false;
+  if (g.cur === name) return true;
+  var prev = g.acts[g.cur];
+  next.reset();
+  next.enabled = true;
+  next.setLoop(name === 'Death' ? THREE.LoopOnce : THREE.LoopRepeat, name === 'Death' ? 1 : Infinity);
+  next.clampWhenFinished = (name === 'Death');
+  next.setEffectiveWeight(1);
+  next.setEffectiveTimeScale(1);
+  next.fadeIn(fade === undefined ? 0.26 : fade);
+  next.play();
+  if (prev && prev !== next) prev.fadeOut(fade === undefined ? 0.26 : fade);
+  g.cur = name;
+  return true;
+}
+
+/* ---------- 6) 상태 → 모션 ---------- */
+function v3914Is(d) { return !!(d && d.glbAnim && d.glbAnim.v3914 && d.glbAnim.mixer); }
+
+function v3914Anim(d, dt, t) {
+  var g = d.glbAnim;
+  var E = V3914_DINO[d.kind];
+  if (!g || !E) return;
+  if (g.qaHold) { g.mixer.update(0); return; }
+  var st = d.cstate || 'idle';
+  var spd = d.animSpeed || 0;
+  if (d.atkT > 0) d.atkT = Math.max(0, d.atkT - dt);
+
+  /* 죽음은 후처리(v3914Post)가 Death 클립으로 담당한다 */
+  if (d.dead) return;
+  if (g.cur === 'Death' && g.acts.Death) {
+    g.acts.Death.stop();
+    g.cur = '';
+    g.deathOn = 0;
+  }
+
+  var charging = (st === 'charge') || (d.chgT > 0);
+  var windup = (d.hornT > 0) || st === 'windup';
+  var attacking = (d.atkT > 0) || st === 'attack' || st === 'bite';
+
+  var want = 'Idle', ts = E.idleTs, fade = 0.30;
+
+  if (d.flying) {
+    /* 나는 중 — 날개 펼친 Idle 로 활공(지상 달리기 클립이 공중에서 헛돌지 않게) */
+    want = 'Idle'; ts = 0.85; fade = 0.30;
+  } else if (attacking) {
+    want = 'Attack'; ts = d.v3914atkTs || E.atkTs; fade = 0.10;
+  } else if (windup) {
+    want = 'Idle'; ts = 0.62; fade = 0.20;
+  } else if (charging) {
+    want = 'Run'; ts = E.runMax; fade = 0.14;
+  } else if (spd > E.runTh) {
+    want = 'Run'; ts = Math.max(E.runMin, Math.min(E.runMax, 1.05 + (spd - E.runTh) * 0.18)); fade = 0.22;
+  } else if (spd > 0.22) {
+    want = 'Walk'; ts = Math.max(E.walkMin, Math.min(E.walkMax, 0.55 + spd * 0.16)); fade = 0.30;
+  }
+
+  var wasAtk = g.atkOn;
+  v3914Clip(g, want, fade);
+  if (want === 'Attack' && !wasAtk) {
+    g.atkOn = 1;
+    if (g.acts.Attack) { g.acts.Attack.time = 0; }
+  } else if (want !== 'Attack') {
+    g.atkOn = 0;
+  }
+  if (g.acts[want]) g.acts[want].setEffectiveTimeScale(ts);
+
+  g.mixer.update(dt);
+  v3914Overlay(d, g, dt, t, st, spd, charging, windup);
+  v3914Voice(d, g, dt, st);
+}
+
+/* 몸통 연출 — 숙임·젖힘·피격 움찔(포즈 그룹을 기울여 축 문제를 피한다) */
+function v3914Overlay(d, g, dt, t, st, spd, charging, windup) {
+  var pose = g.pose;
+  if (!pose) return;
+  var wantX = 0, wantZ = 0;
+  if (d.flying) {
+    wantX = -0.05;
+    wantZ = Math.sin(t * 1.6 + (d.phase || 0)) * 0.03;
+  } else if (charging) {
+    wantX = 0.06;
+    wantZ = Math.sin(t * 13 + (d.phase || 0)) * 0.012;
+  } else if (windup) {
+    wantX = 0.07;
+    wantZ = Math.sin(t * 9.5 + (d.phase || 0)) * 0.018;
+  } else if (st === 'attack' || d.atkT > 0) {
+    wantX = 0.035;
+  } else if (st === 'graze' || st === 'browse') {
+    wantX = 0.025;
+  } else if (st === 'chase') {
+    wantX = 0.03;
+  }
+  if (d.hurt > 0) {
+    var hk = Math.min(1, d.hurt / 0.35);
+    wantX -= 0.09 * hk;
+    wantZ += Math.sin((g.hurtPh || 0)) * 0.05 * hk;
+  }
+  var k = Math.min(1, dt * 7);
+  pose.rotation.x += (wantX - pose.rotation.x) * k;
+  pose.rotation.z += (wantZ - pose.rotation.z) * Math.min(1, dt * 5);
+}
+
+/* 상태별 울음 — 트리케와 같은 결로 짧게 */
+function v3914Voice(d, g, dt, st) {
+  if (typeof SND === 'undefined' || !SND.ready) return;
+  g.voiceT = Math.max(0, (g.voiceT || 0) - dt);
+  if (g.voiceT > 0) return;
+  var dd = Math.hypot(d.x - player.pos.x, d.z - player.pos.z);
+  if (dd > 30) return;
+  var E = V3914_DINO[d.kind] || {};
+  var mass = E.mass || 0.6;
+  if (st === 'alert') { g.voiceT = 5.5; SND.play('dinoCall', { kind: d.kind, mood: 'alert', mass: mass, x: d.x, z: d.z, max: 30, gain: 0.7 }); }
+  else if ((st === 'threat' || st === 'windup') && dd < 24) { g.voiceT = 6.0; SND.play('dinoCall', { kind: d.kind, mood: 'aggro', mass: mass, x: d.x, z: d.z, max: 32, gain: 0.85 }); }
+  else if (st === 'attack' && dd < 20) { g.voiceT = 4.0; SND.play('dinoCall', { kind: d.kind, mood: 'attack', mass: mass, x: d.x, z: d.z, max: 26, gain: 0.8 }); }
+}
+
+/* ---------- 7) 훅 — 스폰 · 공격 타이밍 · 애니메이션 디스패치 · 후처리 ---------- */
+if (typeof spawnDino === 'function') {
+  var _v3914SpawnDino = spawnDino;
+  spawnDino = function (kind, x, z, opt) {
+    var d = _v3914SpawnDino(kind, x, z, opt);
+    if (d && V3914_DINO[kind]) {
+      if (d.glbAnim && d.glbAnim.v3914) d.v3914 = 1;
+      else { try { if (v3914Apply(d)) d.v3914 = 1; } catch (e) { } }
+    }
+    return d;
+  };
+}
+
+if (typeof beginDinoAttack === 'function') {
+  var _v3914BeginAtk = beginDinoAttack;
+  beginDinoAttack = function (d, A) {
+    _v3914BeginAtk(d, A);
+    var E = d && V3914_DINO[d.kind];
+    if (E && v3914Is(d) && !d.dead) {
+      var ts = E.atkTs;
+      d.strikeT = E.impact / ts;          /* 클립 0.93s ÷ 배속 */
+      d.v3914atkTs = ts;
+      var dur = Math.max(0.90, 1.70 / ts + 0.12);
+      d.atkT = Math.max(d.atkT || 0, dur);
+      d.atkDur = Math.max(d.atkDur || 0, dur);
+      d.stateT = Math.max(d.stateT || 0, dur);
+    }
+  };
+}
+
+if (typeof animateCreature === 'function') {
+  var _v3914Animate = animateCreature;
+  animateCreature = function (d, dt, t) {
+    if (v3914Is(d)) { v3914Anim(d, dt, t); return; }
+    return _v3914Animate(d, dt, t);
+  };
+}
+
+if (typeof updateDinos === 'function') {
+  var _v3914UpdateDinos = updateDinos;
+  updateDinos = function (dt, t) {
+    _v3914UpdateDinos(dt, t);
+    v3914Post(dt, t);
+  };
+}
+
+function v3914Post(dt, t) {
+  if (typeof dinos === 'undefined' || !dinos) return;
+  var px = player.pos.x, pz = player.pos.z;
+  for (var i = 0; i < dinos.length; i++) {
+    var d = dinos[i];
+    if (!v3914Is(d)) continue;
+    var g = d.glbAnim;
+    var E = V3914_DINO[d.kind];
+    /* 원거리 LOD — 4만 삼각형 × 여러 마리라 멀리선 모델만 끈다(로직은 그대로) */
+    if (d.parts && d.parts.group && !d.mounted) {
+      var dd0 = Math.hypot(d.x - px, d.z - pz);
+      var lodR = LOWSPEC.on ? 26 : (MOBILE ? 34 : 999);
+      var wantVis = !(dd0 > lodR) && !d.v3914hide;
+      if (d.parts.group.visible !== wantVis) d.parts.group.visible = wantVis;
+    }
+    if (d.dead) {
+      /* 쓰러짐은 Death 클립이 담당 — 그룹 기울이기를 되돌린다 */
+      if ((d.dying > 0 || d.corpse) && !g.deathOn) {
+        g.deathOn = 1;
+        v3914Clip(g, 'Death', 0.12);
+        if (g.acts.Death) { g.acts.Death.time = 0; g.acts.Death.setEffectiveTimeScale(E.deathTs); }
+        if (SND.ready) SND.play('dinoCall', { kind: d.kind, mood: 'death', mass: E.mass, x: d.x, z: d.z, max: 40, gain: 0.95 });
+      }
+      if (g.deathOn) {
+        if (g.pose) g.pose.rotation.x += (0 - g.pose.rotation.x) * Math.min(1, dt * 4);
+        g.mixer.update(dt);
+        /* Death 클립은 '무릎 꺾여 주저앉는' 자세까지라 완전히 눕지 않는다 —
+           게임 공통 '옆으로 90도 쓰러짐'(updateDinos)을 그대로 얹어 시체가 눕게 둔다. */
+      }
+    } else if (g.deathOn) {
+      g.deathOn = 0;
+    }
+  }
+}
+
+/* ---------- 8) 월드 초기화 때 로드 시작 ---------- */
+if (typeof initWorld === 'function') {
+  var _v3914InitWorld = initWorld;
+  initWorld = function () {
+    _v3914InitWorld();
+    try { v3914Start(); } catch (e) { }
+  };
+}
+setTimeout(function () { try { if (typeof started !== 'undefined' && started) v3914Start(); } catch (e) { } }, 2500);
+
+/* ---------- 9) 검수 API ---------- */
+function v3914QaPick(kind) {
+  var d = V3914_QA.last[kind];
+  if (d && !d.dead && d.glbAnim && d.glbAnim.v3914) return d;
+  var best = null, bd = 1e9;
+  for (var i = 0; i < dinos.length; i++) {
+    var o = dinos[i];
+    if (o.kind !== kind || !o.glbAnim || !o.glbAnim.v3914) continue;
+    var dd = Math.hypot(o.x - player.pos.x, o.z - player.pos.z);
+    if (dd < bd) { bd = dd; best = o; }
+  }
+  return best;
+}
+window.__game = window.__game || {};
+window.__game.v3914 = {
+  state: function () {
+    var out = { hero: null, dinos: {} };
+    try {
+      var h = { file: HERO.files.f, ai: !!HERO.ai, ready: !!HERO.ready, clips: HERO.meta.clips, cur: HERO.curName };
+      if (HERO.root) {
+        var bb = new THREE.Box3().setFromObject(HERO.root);
+        h.h = +(bb.max.y - bb.min.y).toFixed(3);
+        h.minY = +(bb.min.y - player.pos.y).toFixed(3);
+        h.upY = +(bb.max.y - player.pos.y).toFixed(3);
+      }
+      out.hero = h;
+    } catch (e) { out.hero = 'err:' + e.message; }
+    for (var n = 0; n < V3914_KINDS.length; n++) {
+      var k = V3914_KINDS[n], E = V3914_DINO[k];
+      out.dinos[k] = {
+        ready: !!E.ready, failed: !!E.failed, err: E.err || null, clips: E.clips.length,
+        info: E.info, dims: E.dims, applied: 0, retrofitted: E.retrofitted,
+        list: []
+      };
+      for (var i = 0; i < dinos.length; i++) {
+        var d = dinos[i];
+        if (d.kind !== k || !d.glbAnim || !d.glbAnim.v3914) continue;
+        var g = d.glbAnim;
+        out.dinos[k].applied++;
+        out.dinos[k].list.push({
+          x: +d.x.toFixed(1), z: +d.z.toFixed(1), sc: +(d.scale || 1).toFixed(2),
+          h: +((d.parts && d.parts.height) || 0).toFixed(2), st: d.cstate,
+          clip: g.cur || null, spd: +(d.animSpeed || 0).toFixed(2),
+          ts: g.acts && g.acts[g.cur] ? +g.acts[g.cur].getEffectiveTimeScale().toFixed(2) : null,
+          dead: !!d.dead, dying: +(d.dying || 0).toFixed(2),
+          y: +d.group.position.y.toFixed(2), gy: +terrainH(d.x, d.z).toFixed(2)
+        });
+      }
+    }
+    return out;
+  },
+  /* 검수용 — 마지막에 세운 개체 하나의 상태 */
+  one: function (kind) {
+    var d = V3914_QA.last[kind];
+    if (!d) return 'none';
+    var g = d.glbAnim || {};
+    return {
+      kind: kind, x: +d.x.toFixed(2), z: +d.z.toFixed(2), st: d.cstate, clip: g.cur || null,
+      ts: g.acts && g.acts[g.cur] ? +g.acts[g.cur].getEffectiveTimeScale().toFixed(2) : null,
+      dead: !!d.dead, dying: +(d.dying || 0).toFixed(2),
+      y: +d.group.position.y.toFixed(2), gy: +terrainH(d.x, d.z).toFixed(2),
+      rotZ: +d.group.rotation.z.toFixed(2),
+      deathT: g.acts && g.acts.Death ? +g.acts.Death.time.toFixed(2) : null,
+      poseX: (d.parts && d.parts.pose) ? +d.parts.pose.rotation.x.toFixed(2) : null
+    };
+  },
+  ctxLost: function () { try { return !!renderer.getContext().isContextLost(); } catch (e) { return 'err'; } },
+  /* 검수용 — 종 하나를 플레이어 기준 ang 방향 dist 거리에 세우고 카메라 쪽을 보게 한다 */
+  place: function (kind, angDeg, dist, faceDeg) {
+    if (!V3914_DINO[kind]) return 'bad-kind';
+    var a = (angDeg === undefined ? 20 : angDeg) * Math.PI / 180;
+    var r = dist === undefined ? 4 : dist;
+    var x = player.pos.x + Math.sin(a) * r, z = player.pos.z + Math.cos(a) * r;
+    var d = spawnDino(kind, x, z, {});
+    if (!d) return 'none';
+    d.frozen = true; d.cstate = 'idle'; d.animSpeed = 0; d.walking = 0;
+    d.x = x; d.z = z;
+    d.group.position.set(x, terrainH(x, z), z);
+    d.rot = ((faceDeg === undefined ? angDeg : faceDeg) * Math.PI / 180);
+    d.group.rotation.y = d.rot;
+    d.group.visible = true;
+    if (d.parts && d.parts.group) d.parts.group.visible = true;
+    if (d.speciesTag) { d.speciesTag.visible = false; }
+    V3914_QA.last[kind] = d;
+    return { kind: kind, x: +x.toFixed(2), z: +z.toFixed(2), h: +((d.parts && d.parts.height) || 0).toFixed(2), applied: !!(d.glbAnim && d.glbAnim.v3914) };
+  },
+  /* 검수용 — 클립을 이름으로 고정(포즈 확인) */
+  clip: function (kind, name, at, ts) {
+    var d = v3914QaPick(kind);
+    if (!d) return 'none';
+    var g = d.glbAnim;
+    if (!g.acts[name]) return 'no-clip';
+    g.qaHold = 1;
+    for (var k in g.acts) { if (g.acts[k] !== g.acts[name]) { g.acts[k].stop(); g.acts[k].setEffectiveWeight(0); } }
+    var a = g.acts[name];
+    a.reset(); a.enabled = true; a.paused = false; a.setLoop(THREE.LoopRepeat, Infinity);
+    a.setEffectiveWeight(1); a.setEffectiveTimeScale(ts === undefined ? 1 : ts); a.play();
+    a.time = (at === undefined ? 0.3 : at) * a.getClip().duration;
+    g.cur = name;
+    g.mixer.update(0);
+    return { clip: name, dur: +a.getClip().duration.toFixed(2), time: +a.time.toFixed(2) };
+  },
+  resume: function (kind) {
+    var o = v3914QaPick(kind);
+    if (!o) return 'none';
+    o.glbAnim.qaHold = 0; o.frozen = false;
+    return 'ok';
+  },
+  /* 검수용 — 렌더 없이 게임 시간을 강제로 흘려보낸다(느린 소프트웨어 렌더 대응) */
+  step: function (sec) {
+    var n = Math.max(1, Math.min(1200, Math.ceil((sec || 1) / 0.05)));
+    for (var i = 0; i < n; i++) updateDinos(0.05, worldT + i * 0.05);
+    return { n: n, worldT: +worldT.toFixed(2) };
+  },
+  death: function (kind) {
+    var d = v3914QaPick(kind);
+    if (!d) return 'none';
+    d.frozen = true;
+    d.hp = 1;
+    killDino(d);
+    return { kind: kind, dead: d.dead, dying: +(d.dying || 0).toFixed(2) };
+  }
+};
+
 
 /* @@/V394JS@@ */
 })();
