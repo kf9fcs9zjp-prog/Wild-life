@@ -2948,6 +2948,192 @@ body.targeting .toasts{top:calc(env(safe-area-inset-top) + 172px) !important}
 @media (max-height:700px){
   .qslot.mini .qbtn{width:43px;height:43px;font-size:19px}
 }
+
+/* @@V399CSS@@ */
+/* ==========================================================================
+   🎮 WILD LIFE v3.9.9 — HUD 톤 통일
+   · 쨍한 주황(공격)·연두(점프·약초 줍기) 원색 배경을 지우고
+     상단 아이콘 바와 같은 '다크 글래스 + 얇은 골드/민트 테두리 + 흰색 글씨'로 맞춘다
+   · 상단 아이콘 밑에 이름표(설치·제작·지도·가방·도감·음악·소리·설정)
+   ========================================================================== */
+
+/* ── 1) 상단 아이콘 바 — 아이콘 + 흰 이름표 ─────────────────────────── */
+#hud .topbar{gap:6px}
+#hud .vitals{width:84px}
+#hud .iconrow{gap:3px;align-items:flex-start}
+#hud .iconbtn{
+  width:31px;height:41px;border-radius:9px;padding:3px 0 3px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  border:1px solid rgba(224,196,140,.30);
+  background:linear-gradient(180deg,rgba(24,29,34,.76),rgba(12,16,20,.82));
+  color:#FFFFFF;
+  box-shadow:0 3px 10px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.07);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+}
+#hud .iconbtn svg{
+  width:15px;height:15px;stroke:#FFFFFF;stroke-width:1.6;
+  filter:drop-shadow(0 1px 2px rgba(0,0,0,.5));
+}
+#hud .iconbtn .icl{
+  display:block;font-size:6.9px;line-height:1;font-weight:800;letter-spacing:-.03em;
+  color:#FFFFFF;text-shadow:0 1px 2px rgba(0,0,0,.95), 0 0 4px rgba(0,0,0,.55);
+  white-space:nowrap;
+}
+#hud .iconbtn:active{transform:scale(.93);background:rgba(58,48,30,.88)}
+#hud .iconbtn.on,#hud .iconbtn.placing,#hud .iconbtn.live{
+  border-color:rgba(244,208,146,.86);
+  background:linear-gradient(180deg,rgba(52,44,28,.88),rgba(24,20,14,.92));
+  box-shadow:0 0 0 1px rgba(244,208,146,.24), 0 0 14px rgba(226,178,92,.26), inset 0 1px 0 rgba(255,255,255,.10);
+}
+#hud .iconbtn.off{opacity:.45}
+@media (max-width:380px){
+  #hud .vitals{width:76px}
+  #hud .iconrow{gap:2px}
+  #hud .iconbtn{width:28px;height:39px}
+  #hud .iconbtn svg{width:14px;height:14px}
+  #hud .iconbtn .icl{font-size:6.2px}
+}
+
+/* ── 2) 공격 버튼 — 다크 글래스 + 앰버 테두리 (주황 원색 제거) ───────── */
+#hud .actbtn{
+  width:80px;height:80px;
+  border:1px solid rgba(233,193,124,.52);
+  background:radial-gradient(circle at 50% 32%,rgba(48,54,60,.74),rgba(11,15,19,.90) 74%);
+  color:#FFFFFF;
+  box-shadow:0 9px 24px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.09),
+             inset 0 -12px 24px rgba(226,178,92,.06);
+  backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);
+}
+#hud .actbtn .ico{
+  stroke:#FFFFFF;width:26px;height:26px;
+  filter:drop-shadow(0 1px 2px rgba(0,0,0,.55));
+}
+#hud .actbtn #actLabel{
+  color:#FFFFFF;font-weight:800;font-size:10.5px;letter-spacing:.02em;
+  text-shadow:0 1px 3px rgba(0,0,0,.95);
+}
+#hud .actbtn.dim{opacity:.62;filter:none}
+#hud #btnAct:not(.dim){
+  border-color:rgba(246,210,150,.78);
+  box-shadow:0 9px 26px rgba(0,0,0,.5), 0 0 0 1px rgba(246,210,150,.18),
+             0 0 18px rgba(232,184,98,.20), inset 0 1px 0 rgba(255,255,255,.10);
+}
+#hud #btnAct:not(.dim) .ico{stroke:#FFF3DC}
+#hud .actbtn .ring{background:conic-gradient(rgba(248,220,164,.94) var(--p,0deg), transparent 0)}
+
+/* ── 3) 강타 · 구르기 · 점프 — 같은 다크 글래스 톤 ───────────────────── */
+#hud #btnSkill,#hud #btnDodge{
+  border:1px solid rgba(224,196,140,.34);
+  background:radial-gradient(circle at 50% 34%,rgba(46,52,58,.70),rgba(10,14,18,.88) 78%);
+  color:#FFFFFF;
+  box-shadow:0 5px 16px rgba(0,0,0,.44), inset 0 1px 0 rgba(255,255,255,.08);
+}
+#hud #btnSkill .ico,#hud #btnDodge .ico{
+  stroke:#FFFFFF;stroke-width:1.6;filter:drop-shadow(0 1px 2px rgba(0,0,0,.55));
+}
+#hud #btnSkill .sl,#hud #btnDodge .dl{
+  color:#FFFFFF;font-weight:800;font-size:7.6px;letter-spacing:.06em;
+  text-shadow:0 1px 2px rgba(0,0,0,.95);
+}
+#hud #btnSkill.cd,#hud #btnDodge.cd{opacity:.55;filter:none}
+#hud #btnJump{
+  border:1px solid rgba(224,196,140,.34);
+  background:radial-gradient(circle at 50% 34%,rgba(46,52,58,.70),rgba(10,14,18,.88) 78%);
+  color:#FFFFFF;
+  box-shadow:0 5px 16px rgba(0,0,0,.44), inset 0 1px 0 rgba(255,255,255,.08);
+}
+#hud #btnJump svg{stroke:#FFFFFF;filter:drop-shadow(0 1px 2px rgba(0,0,0,.55))}
+#hud #btnJump span{
+  color:#FFFFFF;font-weight:800;text-shadow:0 1px 2px rgba(0,0,0,.95);
+}
+#hud #btnJump.air{filter:saturate(.5) brightness(.9);opacity:.6}
+
+/* ── 4) 하단 미니 버튼 · 상호작용(약초 줍기) ────────────────────────── */
+#hud .mbtn{
+  border:1px solid rgba(224,196,140,.28);
+  background:linear-gradient(180deg,rgba(26,31,36,.78),rgba(12,16,20,.86));
+  color:#FFFFFF;
+  box-shadow:0 4px 12px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.06);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+}
+#hud .mbtn .ico{stroke:#FFFFFF;filter:drop-shadow(0 1px 2px rgba(0,0,0,.55))}
+#hud .mbtn .ml{color:#FFFFFF;font-weight:800;text-shadow:0 1px 2px rgba(0,0,0,.95)}
+#hud .mbtn .cnt{color:#F4E3BE;text-shadow:0 1px 2px rgba(0,0,0,.9)}
+#hud .mbtn.eat,#hud .mbtn.drink,#hud .mbtn.dem{
+  background:linear-gradient(180deg,rgba(26,31,36,.78),rgba(12,16,20,.88));
+  border-color:rgba(224,196,140,.28);color:#FFFFFF;
+}
+#hud .mbtn.eat .ico,#hud .mbtn.drink .ico{stroke:#FFFFFF}
+#hud .mbtn.eat.hot,#hud .mbtn.drink.hot{animation:v399Hot 1.7s ease-in-out infinite}
+@keyframes v399Hot{
+  0%,100%{border-color:rgba(224,196,140,.28);box-shadow:0 4px 12px rgba(0,0,0,.38)}
+  50%{border-color:rgba(246,216,160,.84);box-shadow:0 0 0 2px rgba(240,208,150,.14), 0 4px 14px rgba(0,0,0,.40)}
+}
+/* 상호작용 — 짙은 에메랄드 글래스 + 은은한 민트 테두리, 글씨는 선명한 흰색 */
+#hud .mbtn.act2{
+  background:linear-gradient(180deg,rgba(22,42,38,.92),rgba(9,21,20,.95));
+  border:1px solid rgba(126,214,178,.46);
+  color:#FFFFFF;
+  box-shadow:0 4px 14px rgba(0,0,0,.44), inset 0 1px 0 rgba(255,255,255,.08);
+}
+#hud .mbtn.act2 .ico{stroke:#EAFBF3;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+#hud .mbtn.act2 .ml{color:#FFFFFF;font-weight:800;text-shadow:0 1px 2px rgba(0,0,0,.95)}
+#hud .mbtn.act2.pulse{animation:v399ActPulse 1.6s ease-in-out infinite}
+@keyframes v399ActPulse{
+  0%,100%{border-color:rgba(126,214,178,.46);box-shadow:0 4px 14px rgba(0,0,0,.44)}
+  50%{border-color:rgba(168,240,206,.88);box-shadow:0 0 0 3px rgba(126,214,178,.14), 0 0 16px rgba(110,210,170,.20)}
+}
+
+/* ── 5) 무기 퀵슬롯 — 맨손은 SVG, 이모지는 차분한 금속 톤 ───────────── */
+#hud .qbtn{
+  border:1px solid rgba(224,196,140,.30);
+  background:linear-gradient(180deg,rgba(26,31,36,.78),rgba(12,16,20,.88));
+  color:#FFFFFF;
+  box-shadow:0 5px 14px rgba(0,0,0,.46), inset 0 1px 0 rgba(255,255,255,.07);
+}
+#hud .qbtn.on{
+  border-color:rgba(242,208,148,.64);
+  background:linear-gradient(180deg,rgba(46,42,32,.88),rgba(20,18,14,.92));
+  box-shadow:0 0 0 1px rgba(242,208,148,.16), 0 5px 14px rgba(0,0,0,.46);
+}
+#hud .qbtn span{filter:grayscale(.9) brightness(1.16) contrast(1.02);opacity:.94}
+#hud .qbtn.on span{filter:grayscale(.9) brightness(1.28) contrast(1.02);opacity:1}
+#hud .qbtn .qhandico{
+  display:block;width:22px;height:22px;fill:none;stroke:#FFFFFF;
+  stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;
+  filter:drop-shadow(0 1px 2px rgba(0,0,0,.55));
+}
+#hud .qbtn.qhold .qcaret{border-color:rgba(242,208,148,.6);color:#F2D094}
+
+/* ── 6) 하단에서 뺀 설치 버튼 (DOM 은 남겨 상태 갱신만 받는다) ──────── */
+#hud #btnBuild{display:none !important}
+#hud #btnMount.dim{display:none !important}
+#hud #btnEat.dim,#hud #btnDrink.dim{display:none !important}
+
+/* ── 7) v3.9.9 상단 정리 — 음악·소리 아이콘과 '재생 중' 배지는 상단에서 내린다 ── */
+#v399aud{display:none !important}
+#ytMini{display:none !important}
+#hud .vitals{width:84px}
+
+/* 설정 시트 안 사운드 조절 — 다크 글래스 행 */
+.v399snd{display:flex;flex-direction:column;gap:6px;margin:2px 0 8px;padding:9px 10px;border-radius:13px;
+  background:linear-gradient(180deg,rgba(30,36,42,.92),rgba(14,18,23,.95));
+  border:1px solid rgba(224,196,140,.26);box-shadow:0 4px 14px rgba(0,0,0,.34)}
+.v399snd .v399hd{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:900;color:#F4EAD6;letter-spacing:-.01em}
+.v399snd .v399hd em{font-style:normal;font-size:9px;font-weight:800;color:#8FA0A8}
+.v399snd .v399row{display:flex;align-items:center;gap:8px}
+.v399snd .v399row > span{width:58px;flex:0 0 auto;font-size:10.5px;font-weight:900;color:#EDE4D2}
+.v399snd .v399row > b{width:26px;text-align:right;font-size:9.5px;font-weight:900;color:#EAC584;font-variant-numeric:tabular-nums}
+.v399snd .v399t{height:23px;min-width:44px;padding:0 8px;border-radius:8px;cursor:pointer;font-family:inherit;
+  font-size:9.5px;font-weight:900;border:1px solid rgba(224,196,140,.30);background:rgba(255,255,255,.05);color:#B9C2C6}
+.v399snd .v399t.on{background:linear-gradient(180deg,#EBD9A8,#C39A45);color:#2A1E08;border-color:rgba(255,236,190,.6)}
+.v399snd input[type=range]{flex:1 1 auto;-webkit-appearance:none;appearance:none;height:20px;background:transparent}
+.v399snd input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:3px;
+  background:linear-gradient(90deg,#8FBF6E 0%,#E8BE74 var(--p,50%),rgba(255,255,255,.14) var(--p,50%))}
+.v399snd input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:14px;height:14px;border-radius:50%;
+  margin-top:-5px;background:radial-gradient(circle at 38% 32%,#FFFDF4,#E2CD9C 70%,#BFA46E);border:1px solid rgba(60,44,20,.5)}
+.v399snd input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:#E8DBBC;border:0}
+/* /@@V399CSS@@/ */
 </style>
 </head>
 <body>
@@ -2967,13 +3153,17 @@ body.targeting .toasts{top:calc(env(safe-area-inset-top) + 172px) !important}
       <div class="buffrow" id="buffRow"></div>
     </div>
     <div class="iconrow">
-      <button class="iconbtn" id="btnMap" aria-label="지도" title="지도"><svg viewBox="0 0 24 24"><path d="M9 3.5 3.5 5.4v15.1L9 18.6l6 1.9 5.5-1.9V3.5L15 5.4 9 3.5z"/><path d="M9 3.5v15.1M15 5.4v15.1"/></svg></button>
-      <button class="iconbtn" id="btnBag" aria-label="가방" title="가방"><svg viewBox="0 0 24 24"><path d="M6.2 8h11.6a1.4 1.4 0 0 1 1.4 1.4v9.2a2 2 0 0 1-2 2H6.8a2 2 0 0 1-2-2V9.4A1.4 1.4 0 0 1 6.2 8z"/><path d="M9 8V6.2a3 3 0 0 1 6 0V8"/><path d="M9.2 12.6h5.6"/></svg></button>
-      <button class="iconbtn" id="btnCraft" aria-label="제작" title="제작"><svg viewBox="0 0 24 24"><path d="M13.8 3.4 20.6 10.2l-2.7 2.7-6.8-6.8z"/><path d="M11.4 6.4 4.2 13.6a1.5 1.5 0 0 0 0 2.1l1.1 1.1a1.5 1.5 0 0 0 2.1 0l7.2-7.2"/><path d="M3.6 20.4l3-3"/></svg></button>
-      <button class="iconbtn" id="btnBook" aria-label="도감" title="도감"><svg viewBox="0 0 24 24"><path d="M11.4 5.4C9.6 3.9 6.8 3.6 4 4.2v14.4c2.8-.6 5.6-.3 7.4 1.2 1.8-1.5 4.6-1.8 7.4-1.2V4.2c-2.8-.6-5.6-.3-7.4 1.2z"/><path d="M11.4 5.4v14.4"/></svg></button>
-      <button class="iconbtn" id="btnYt" aria-label="배경음악" title="배경음악"><svg viewBox="0 0 24 24"><circle cx="7" cy="17.2" r="2.4"/><circle cx="18" cy="15.2" r="2.4"/><path d="M9.4 17.2V6.2l11-2.2v11.2"/></svg></button>
-      <button class="iconbtn" id="btnSound" aria-label="소리" title="소리"><svg viewBox="0 0 24 24"><path d="M4 9.4h3.4L12 5.6v12.8L7.4 14.6H4z"/><path d="M15.6 9.2a4 4 0 0 1 0 5.6"/><path d="M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/></svg></button>
-      <button class="iconbtn" id="btnSet" aria-label="설정" title="설정"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M12 3.2v2.2M12 18.6v2.2M4.8 4.8 6.4 6.4M17.6 17.6l1.6 1.6M3.2 12h2.2M18.6 12h2.2M4.8 19.2l1.6-1.6M17.6 6.4l1.6-1.6"/></svg></button>
+      <button class="iconbtn" id="btnBuildTop" aria-label="설치" title="설치"><svg viewBox="0 0 24 24"><path d="M3.6 19.9 12 5.1l8.4 14.8z"/><path d="M9.4 19.9v-4.5a2.6 2.6 0 0 1 5.2 0v4.5"/></svg><span class="icl">설치</span></button>
+      <button class="iconbtn" id="btnCraft" aria-label="제작" title="제작"><svg viewBox="0 0 24 24"><path d="M13.8 3.4 20.6 10.2l-2.7 2.7-6.8-6.8z"/><path d="M11.4 6.4 4.2 13.6a1.5 1.5 0 0 0 0 2.1l1.1 1.1a1.5 1.5 0 0 0 2.1 0l7.2-7.2"/><path d="M3.6 20.4l3-3"/></svg><span class="icl">제작</span></button>
+      <button class="iconbtn" id="btnMap" aria-label="지도" title="지도"><svg viewBox="0 0 24 24"><path d="M9 3.5 3.5 5.4v15.1L9 18.6l6 1.9 5.5-1.9V3.5L15 5.4 9 3.5z"/><path d="M9 3.5v15.1M15 5.4v15.1"/></svg><span class="icl">지도</span></button>
+      <button class="iconbtn" id="btnBag" aria-label="가방" title="가방"><svg viewBox="0 0 24 24"><path d="M6.2 8h11.6a1.4 1.4 0 0 1 1.4 1.4v9.2a2 2 0 0 1-2 2H6.8a2 2 0 0 1-2-2V9.4A1.4 1.4 0 0 1 6.2 8z"/><path d="M9 8V6.2a3 3 0 0 1 6 0V8"/><path d="M9.2 12.6h5.6"/></svg><span class="icl">가방</span></button>
+      <button class="iconbtn" id="btnBook" aria-label="도감" title="도감"><svg viewBox="0 0 24 24"><path d="M11.4 5.4C9.6 3.9 6.8 3.6 4 4.2v14.4c2.8-.6 5.6-.3 7.4 1.2 1.8-1.5 4.6-1.8 7.4-1.2V4.2c-2.8-.6-5.6-.3-7.4 1.2z"/><path d="M11.4 5.4v14.4"/></svg><span class="icl">도감</span></button>
+      <button class="iconbtn" id="btnSet" aria-label="설정" title="설정"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M12 3.2v2.2M12 18.6v2.2M4.8 4.8 6.4 6.4M17.6 17.6l1.6 1.6M3.2 12h2.2M18.6 12h2.2M4.8 19.2l1.6-1.6M17.6 6.4l1.6-1.6"/></svg><span class="icl">설정</span></button>
+    </div>
+    <!-- 🎮 v3.9.9 — 음악·소리는 상단에서 빼고 '설정' 하나로 모았다 (동작은 그대로 살려 둔다) -->
+    <div id="v399aud" aria-hidden="true" style="display:none">
+      <button class="iconbtn" id="btnYt" aria-label="배경음악" title="배경음악"></button>
+      <button class="iconbtn" id="btnSound" aria-label="소리" title="소리"></button>
     </div>
   </div>
 
@@ -3100,7 +3290,7 @@ body.targeting .toasts{top:calc(env(safe-area-inset-top) + 172px) !important}
       </div>
       <div class="startSaveLine" id="startSaveLine"><span>저장 없음 · 새로 시작해요</span></div>
     </div>
-    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.8 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
+    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.9 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
   </div>
 
   <div class="slotPanel" id="slotPanel">
@@ -4614,7 +4804,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
    · 노출 1.26 — 톤매핑으로 가라앉은 중간톤을 끌어올려 어두컴컴함 방지.
    · 그림자는 PCFSoft — 풀숲에 닿는 접촉 그림자가 부드럽게 퍼진다.
    ========================================================= */
-var LOOK = { exp: 1.10, sunMul: 1.10, hemiMul: 1.22, ambMul: 1.30, fogTint: 0xa9ae94, fogTintAmt: 0.12 };
+var LOOK = { exp: 1.10, sunMul: 1.16, hemiMul: 1.22, ambMul: 1.26, fogTint: 0xa8cbe4, fogTintAmt: 0.07 };
 if (THREE.ACESFilmicToneMapping !== undefined) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = LOOK.exp;
@@ -4624,7 +4814,7 @@ stageEl.appendChild(renderer.domElement);
 
 scene = new THREE.Scene();
 // v2.4 — 먼 산이 따뜻하게 뿌옇게 뜨는 야생 안개
-scene.fog = new THREE.Fog(0xbfc6a9, 96, 235);
+scene.fog = new THREE.Fog(0xcfe6f4, 90, 260);
 camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.5, 700);
 
 hemi = new THREE.HemisphereLight(0xd6e4ef, 0x5d5a3c, 0.32);
@@ -5744,26 +5934,27 @@ var water, waterAttr, waterX, waterZ, waterAmp, waterMat, sparkle, sparkleMat;
 var clouds = [];
 var cloudMat;
 (function buildClouds() {
-  var mat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.94, flatShading: true });
+  var mat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.97, flatShading: false, emissive: 0x2a3546, emissiveIntensity: 0.55 });
   cloudMat = mat;
-  var ico = new THREE.IcosahedronGeometry(1, 0);
-  for (var i = 0; i < 9; i++) {
+  var ico = new THREE.IcosahedronGeometry(1, 1);   // 🎮 v3.9.9 한 단계 매끈한 구체 → 뭉게구름
+  var CN = (typeof LOWSPEC !== 'undefined' && LOWSPEC.on) ? 10 : 14;
+  for (var i = 0; i < CN; i++) {
     var g = new THREE.Group();
-    var n = 4 + Math.floor(Math.random() * 3);
-    for (var j = 0; j < n; j++) {
+    var nb = 7 + Math.floor(Math.random() * 4);
+    for (var j = 0; j < nb; j++) {
       var s = new THREE.Mesh(ico, mat);
-      var r = rnd(2.4, 4.2);
-      s.position.set(rnd(-5, 5), rnd(-0.8, 0.9), rnd(-2.6, 2.6));
-      s.scale.set(r, r * 0.62, r);
+      var r = rnd(2.8, 5.6) * (j < 3 ? 1.25 : 1);          // 가운데 덩어리를 크게
+      s.position.set(rnd(-7, 7) * (1 - j * 0.05), rnd(-1.0, 1.6) + (j < 3 ? 0.6 : 0), rnd(-3.6, 3.6));
+      s.scale.set(r, r * rnd(0.55, 0.72), r);
       g.add(s);
     }
     var merged = flattenGroup(g, null, mat, false);
     if (merged) { g.remove(merged); g.add(merged); }
-    var a = Math.random() * TAU, r2 = rnd(24, 95);
-    g.position.set(Math.cos(a) * r2, rnd(30, 42), Math.sin(a) * r2);
+    var a = Math.random() * TAU, r2 = rnd(26, 118);
+    g.position.set(Math.cos(a) * r2, rnd(38, 58), Math.sin(a) * r2);
     g.rotation.y = Math.random() * TAU;
     scene.add(g);
-    clouds.push({ g: g, sp: rnd(0.6, 1.4), ph: Math.random() * TAU });
+    clouds.push({ g: g, sp: rnd(0.5, 1.2), ph: Math.random() * TAU, y: g.position.y });
   }
 })();
 
@@ -7432,8 +7623,20 @@ function findSpot(tries, hMin, hMax, rMin, rMax, minD, biome) {
   return null;
 }
 
+/* 🎮 v3.9.9 — 장식 잔디가 무성해진 만큼 '실제로 캘 수 있는 풀'은 크게 키운다.
+   멀리서도 장식 잔디와 한눈에 구분되고, 탭하기도 쉬워진다. */
+var V399_NODE_SC = {
+  herb: 1.52, rareHerb: 1.55, frostHerb: 1.45,
+  bush: 1.42, flower: 1.45, cotton: 1.42, lavender: 1.45,
+  reed: 1.40, wheat: 1.45, mushroom: 1.40, fern: 1.38, dryBush: 1.30
+};
 function registerNode(kind, group, x, z, hp) {
   var n = { kind: kind, group: group, x: x, z: z, hp: hp, max: hp, respawnAt: 0, shake: 0, dead: false, op: 1, grow: 0 };
+  var _s = V399_NODE_SC[kind];
+  if (_s) {
+    group.userData.baseScale = (group.userData.baseScale || 1) * _s;
+    group.scale.multiplyScalar(_s);
+  }
   group.position.set(x, terrainH(x, z) - 0.06, z);
   group.rotation.y = srnd() * TAU;
   worldAdd(group);
@@ -7543,7 +7746,7 @@ function buildGrassFieldOrig() {
     if (dryOrSnow(cx, cz, 0.30)) continue;   // 모래·눈 위엔 잔디가 없다
     // 마을·숲 둘레는 더 촘촘하게 (주거 구역 중심 0,88 — main.js HOME 과 같은 값)
     var homeD = Math.sqrt(cx * cx + (cz - 88) * (cz - 88));
-    var copies = (homeD < 46 || biomeAt(cx, cz, ch) === 'forest') ? 2 : 1;
+    var copies = (homeD < 52 || biomeAt(cx, cz, ch) === 'forest') ? 2 : 1;
     for (var cp = 0; cp < copies; cp++) centers.push([cx, cz]);
   }
   while (placed < COUNT && guard < COUNT * 16) {
@@ -7561,8 +7764,8 @@ function buildGrassFieldOrig() {
     dummy.updateMatrix();
     inst.setMatrixAt(placed, dummy.matrix);
     // v2.4 — 올리브·마른 풀 톤 (예전엔 형광 연두에 가까웠다)
-    if (ISLE.cur === 'jungle') color.setHSL(0.245 + Math.random() * 0.055, 0.34 + Math.random() * 0.20, 0.26 + Math.random() * 0.14);
-    else color.setHSL(0.172 + Math.random() * 0.075, 0.20 + Math.random() * 0.18, 0.31 + Math.random() * 0.18);
+    if (ISLE.cur === 'jungle') color.setHSL(0.265 + Math.random() * 0.05, 0.42 + Math.random() * 0.18, 0.30 + Math.random() * 0.14);
+    else color.setHSL(0.240 + Math.random() * 0.055, 0.40 + Math.random() * 0.20, 0.32 + Math.random() * 0.16);
     inst.setColorAt(placed, color);
     placed++;
   }
@@ -9831,7 +10034,7 @@ function veg2GrassField() {
   if (!VEG2.on) { buildGrassFieldOrig(); return; }
   var dummy = new THREE.Object3D(), color = new THREE.Color();
   var placed = 0, guard = 0;
-  var TOTAL = 23000;
+  var TOTAL = (typeof LOWSPEC !== 'undefined' && LOWSPEC.on) ? 26000 : 33000;   // 🎮 v3.9.9 무성한 잔디
   var g = v2TuftGeo(0);
   var mat = grassSway(new THREE.MeshLambertMaterial({
     color: 0xffffff, vertexColors: true, map: VEG2.phA, alphaTest: 0.40,
@@ -9841,32 +10044,32 @@ function veg2GrassField() {
   inst.castShadow = false; inst.receiveShadow = false;
   inst.frustumCulled = false;
   var centers = [];
-  for (var cN = 0; cN < 1700; cN++) {
+  for (var cN = 0; cN < 9200; cN++) {
     var ca = Math.random() * TAU, cr = Math.sqrt(Math.random()) * 150;
     var cx = Math.cos(ca) * cr, cz = Math.sin(ca) * cr;
     var ch = terrainH(cx, cz);
     if (ch < 1.25 || ch > 6.6) continue;
     if (dryOrSnow(cx, cz, 0.30)) continue;
     var homeD = Math.sqrt(cx * cx + (cz - 88) * (cz - 88));
-    var copies = (homeD < 46 || biomeAt(cx, cz, ch) === 'forest') ? 2 : 1;
+    var copies = (homeD < 52 || biomeAt(cx, cz, ch) === 'forest') ? 2 : 1;
     for (var cp = 0; cp < copies; cp++) centers.push([cx, cz]);
   }
   while (placed < TOTAL && guard < TOTAL * 16) {
     guard++;
     var cc = centers[Math.floor(Math.random() * centers.length)];
     if (!cc) break;
-    var gx = cc[0] + sr(-2.0, 2.0), gz = cc[1] + sr(-2.0, 2.0);
+    var gx = cc[0] + sr(-3.0, 3.0), gz = cc[1] + sr(-3.0, 3.0);
     var gh = terrainH(gx, gz);
     if (gh < 1.18 || gh > (ISLE.cur === 'jungle' ? 9.0 : 6.8)) continue;
     if (nearRiver(gx, gz, 2.0)) continue;
     dummy.position.set(gx, gh - 0.02, gz);
     dummy.rotation.set(sr(-0.05, 0.05), Math.random() * TAU, sr(-0.05, 0.05));
-    var sw = sr(0.22, 0.42);
-    dummy.scale.set(sw, sr(0.14, 0.26), sw);
+    var sw = sr(0.30, 0.54);
+    dummy.scale.set(sw, sr(0.19, 0.34), sw);
     dummy.updateMatrix();
     inst.setMatrixAt(placed, dummy.matrix);
-    if (ISLE.cur === 'jungle') color.setHSL(0.26 + Math.random() * 0.04, 0.40 + Math.random() * 0.16, 0.32 + Math.random() * 0.12);
-    else color.setHSL(0.165 + Math.random() * 0.05, 0.34 + Math.random() * 0.18, 0.34 + Math.random() * 0.16);
+    if (ISLE.cur === 'jungle') color.setHSL(0.275 + Math.random() * 0.035, 0.46 + Math.random() * 0.16, 0.34 + Math.random() * 0.13);
+    else color.setHSL(0.245 + Math.random() * 0.045, 0.42 + Math.random() * 0.20, 0.33 + Math.random() * 0.15);
     inst.setColorAt(placed, color);
     placed++;
   }
@@ -9915,7 +10118,10 @@ function v2GroundInstall() {
       'vec4 cC = texture2D( uTexSnow, vUv * 1.13 + vec2(0.53, 0.11) );\n' +
       'vec4 texelColor = cA * wmx.x + cB * wmx.y + cC * wmx.z;\n' +
       'texelColor = mapTexelToLinear( texelColor );\n' +
-      'diffuseColor *= texelColor;'
+      /* 🎮 v3.9.9 — 풀이 깔린 땅은 싱그러운 녹색으로, 모래·눈은 그대로 */
+      'diffuseColor *= texelColor;\n' +
+      'float _gw = clamp(wmx.x - wmx.y * 1.2 - wmx.z * 1.2, 0.0, 1.0);\n' +
+      'diffuseColor.rgb *= mix(vec3(1.0), vec3(0.78, 1.16, 0.76), _gw * 0.92);'
     );
   };
   mat.needsUpdate = true;
@@ -20606,6 +20812,8 @@ function setFireLit(st, lit, silent) {
   var u = st.group && st.group.userData;
   if (u) {
     if (u.flames) for (var f = 0; f < u.flames.length; f++) u.flames[f].visible = st.lit;
+    if (u.coal) u.coal.visible = st.lit;      // 🎮 v3.9.9
+    if (u.sparks) u.sparks.visible = st.lit;  // 🎮 v3.9.9
     if (u.light) u.light.intensity = st.lit ? u.light.intensity : 0;
     if (u.glow) u.glow.visible = st.lit;
   }
@@ -22293,6 +22501,7 @@ var atkTxt = $id('atkTxt'), defTxt = $id('defTxt');
 var chipsEl = $id('chips'), toastsEl = $id('toasts');
 var btnAct = $id('btnAct'), actLabel = $id('actLabel'), actRing = $id('actRing');
 var btnMount = $id('btnMount'), btnBuild = $id('btnBuild'), btnEat = $id('btnEat'), btnDemolish = $id('btnDemolish');
+var btnBuildTop = $id('btnBuildTop');   // 🎮 v3.9.9 상단 설치 아이콘
 var btnPet = $id('btnPet');
 var btnDodge = $id('btnDodge');          // 💨 v2.8 구르기
 /* 💧 v3.1 — 수분 막대 · 물 마시기 · ⚡ 무기 스킬 */
@@ -22445,6 +22654,12 @@ function equipQuick(id) {
    보유한 무기 목록이 잠깐 펼쳐진다(고르면 바로 자동으로 접힌다).
    맨손으로 내리는 칸도 목록 안에 있다. */
 var QS_OPEN = false;
+/* 🎮 v3.9.9 — 맨손 칸의 노란 ✊ 이모지 대신 HUD 톤에 맞는 흰 라인 손 아이콘 */
+var QHAND_SVG = '<svg class="qhandico" viewBox="0 0 24 24">' +
+  '<path d="M9.2 11.6V6a1.5 1.5 0 0 1 3 0v5.2"/>' +
+  '<path d="M12.2 11.2V5.2a1.5 1.5 0 0 1 3 0v6"/>' +
+  '<path d="M15.2 11.4V7.1a1.5 1.5 0 0 1 3 0v7.9a5.6 5.6 0 0 1-5.6 5.6h-1.1a5.6 5.6 0 0 1-4.4-2.2l-2.8-3.7a1.6 1.6 0 0 1 2.5-2l1.6 1.7"/>' +
+  '</svg>';
 function renderQuickSlots() {
   if (!qslotEl) return;
   var items = quickSlotItems();
@@ -22455,7 +22670,7 @@ function renderQuickSlots() {
     b.className = 'qbtn' + (cur === id ? ' on' : '');
     b.type = 'button';
     var w = id ? WEAPONS[id] : null;
-    var icon = id ? (ITEMS[id] ? ITEMS[id].icon : '🔪') : '✊';
+    var icon = id ? (ITEMS[id] ? ITEMS[id].icon : '🔪') : QHAND_SVG;
     var name = id ? w.name : '맨손';
     b.innerHTML = '<span>' + icon + '</span>' + (id && QS_KIND_TAG[w.kind] ? '<i class="qk">' + QS_KIND_TAG[w.kind] + '</i>' : '');
     b.setAttribute('aria-label', name + (id ? ' 장착' : ' 내려놓기'));
@@ -22488,7 +22703,8 @@ function renderQuickSlots() {
     var b = document.createElement('button');
     b.className = 'qbtn on qhold';
     b.type = 'button';
-    b.innerHTML = '<span>' + (cur ? (ITEMS[cur] ? ITEMS[cur].icon : '🔪') : '✊') + '</span><i class="qcaret">▴</i>';
+    b.innerHTML = '<span>' + (cur ? (ITEMS[cur] ? ITEMS[cur].icon : '🔪') : QHAND_SVG) + '</span><i class="qcaret">▴</i>';
+    if (!cur) b.className += ' qempty';
     b.setAttribute('aria-label', (cur ? WEAPONS[cur].name : '맨손') + ' · 눌러서 무기 바꾸기');
     b.title = '무기 바꾸기';
     b.addEventListener('click', function (e) {
@@ -27344,8 +27560,10 @@ btnEat.addEventListener('pointerdown', function (e) { e.preventDefault(); audioI
 if (btnDrink) btnDrink.addEventListener('pointerdown', function (e) { e.preventDefault(); drinkWater(); });
 if (btnSkill) btnSkill.addEventListener('pointerdown', function (e) { e.preventDefault(); useSkill(); });
 btnMount.addEventListener('pointerdown', function (e) { e.preventDefault(); audioInit(); toggleMount(); });
-btnBuild.addEventListener('pointerdown', function (e) {
-  e.preventDefault(); audioInit();
+/* 🎮 v3.9.9 — 설치 버튼이 하단 → 상단 아이콘 바로 옮겨졌다. 두 버튼이 같은 동작을 쓴다 */
+function v399BuildTap(e) {
+  if (e) e.preventDefault();
+  audioInit();
   if (placing) { cancelPlacing(); toast('설치 취소'); return; }
   var total = 0;
   for (var k in S.made) total += S.made[k] || 0;
@@ -27355,7 +27573,9 @@ btnBuild.addEventListener('pointerdown', function (e) {
     return;
   }
   openSheet('build');
-});
+}
+btnBuild.addEventListener('pointerdown', v399BuildTap);
+if (btnBuildTop) btnBuildTop.addEventListener('pointerdown', v399BuildTap);
 $id('btnCraft').addEventListener('click', function () { audioInit(); openCraftHome(); });
 if (btnDemolish) btnDemolish.addEventListener('pointerdown', function (e) { e.preventDefault(); openDemolish(); });
 if (btnPet) btnPet.addEventListener('pointerdown', function (e) { e.preventDefault(); audioInit(); openSheet('pet'); });
@@ -31196,6 +31416,10 @@ function updateHUD(dt) {
   else { setText(btnMount, '🐾'); btnMount.title = '타기'; btnMount.classList.toggle('dim', !t); }
   setText(btnBuild, placing ? '✕' : '🏕');
   btnBuild.title = placing ? '설치 취소' : '설치';
+  if (btnBuildTop) {                       // 🎮 v3.9.9 상단 설치 아이콘도 같은 상태를 보여준다
+    btnBuildTop.classList.toggle('placing', !!placing);
+    btnBuildTop.title = placing ? '설치 취소' : '설치';
+  }
   updateDodgeUI();          // 💨 v2.8 구르기 쿨다운 게이지
 
   // 🔨 철거 버튼 — 내 구조물 바로 앞에 있을 때만 나타난다
@@ -31401,20 +31625,21 @@ function updateCulling(dt) {
 /* ---------------- day / night cycle ---------------- */
 var DAY = { t: 0.36, len: 480, night: 0, acc: 0, pause: false };
 var SKY_KEYS = [
-  { t: 0.00, sun: 0x93aee8, si: 0.34, hs: 0x33456a, hg: 0x18231f, hi: 0.44, ai: 0.09, fog: 0x16233a, fn: 48, ff: 180, top: 0x070d1c, bot: 0x1b2a44, glow: 0.32, gc: 0x8eadff, star: 1.00, cloud: 0x46567a, water: 0x93aac8, night: 1.00 },
-  { t: 0.20, sun: 0xa3b6e2, si: 0.36, hs: 0x3f4e70, hg: 0x202b26, hi: 0.44, ai: 0.09, fog: 0x26354e, fn: 50, ff: 186, top: 0x1a2740, bot: 0x3d4b6a, glow: 0.38, gc: 0xb0b6ff, star: 0.72, cloud: 0x5b6a8a, water: 0x97add0, night: 0.82 },
-  { t: 0.275, sun: 0xffb87c, si: 0.58, hs: 0x9db2ce, hg: 0x6b5a40, hi: 0.43, ai: 0.07, fog: 0xdca894, fn: 52, ff: 190, top: 0x6f9ccb, bot: 0xffbd8c, glow: 0.96, gc: 0xffae6c, star: 0.05, cloud: 0xffc9a6, water: 0xbfccd2, night: 0.20 },
-  { t: 0.40, sun: 0xffeccb, si: 0.92, hs: 0xcfdfec, hg: 0x6a6744, hi: 0.40, ai: 0.10, fog: 0xc3c8ae, fn: 62, ff: 208, top: 0x58aec9, bot: 0xd8e2c8, glow: 0.52, gc: 0xffd9a0, star: 0.00, cloud: 0xfbf7ea, water: 0xffffff, night: 0.00 },
-  { t: 0.50, sun: 0xfff3dd, si: 1.02, hs: 0xdcebf7, hg: 0x736f45, hi: 0.40, ai: 0.10, fog: 0xc4c9ac, fn: 68, ff: 222, top: 0x50aac6, bot: 0xdae4c6, glow: 0.46, gc: 0xffe8b8, star: 0.00, cloud: 0xfdf8ec, water: 0xffffff, night: 0.00 },
-  { t: 0.66, sun: 0xffddaa, si: 0.90, hs: 0xe0dccb, hg: 0x73713f, hi: 0.40, ai: 0.09, fog: 0xc8c2a0, fn: 60, ff: 205, top: 0x5aa8bd, bot: 0xe0e1bd, glow: 0.58, gc: 0xffcc8a, star: 0.00, cloud: 0xffeedd, water: 0xfff4e4, night: 0.00 },
-  { t: 0.745, sun: 0xff8b45, si: 0.66, hs: 0xc4a6b8, hg: 0x6f5540, hi: 0.40, ai: 0.07, fog: 0xe89a72, fn: 52, ff: 188, top: 0x4a6aa8, bot: 0xff9a5e, glow: 1.10, gc: 0xff8a3e, star: 0.06, cloud: 0xffb98c, water: 0xe8cbb8, night: 0.14 },
-  { t: 0.805, sun: 0xc08aa8, si: 0.36, hs: 0x5b5a86, hg: 0x3a3242, hi: 0.38, ai: 0.06, fog: 0x7d6f92, fn: 50, ff: 182, top: 0x2a3160, bot: 0x8a5f7c, glow: 0.70, gc: 0xd58aa8, star: 0.44, cloud: 0xb08aa0, water: 0xa9a4bc, night: 0.48 },
-  { t: 0.885, sun: 0x97ace0, si: 0.34, hs: 0x36486c, hg: 0x1c2626, hi: 0.42, ai: 0.08, fog: 0x1f2c43, fn: 48, ff: 178, top: 0x0c1526, bot: 0x243450, glow: 0.36, gc: 0x9fb4ff, star: 0.92, cloud: 0x4d5c7c, water: 0x97abca, night: 0.96 },
-  { t: 1.00, sun: 0x93aee8, si: 0.34, hs: 0x33456a, hg: 0x18231f, hi: 0.44, ai: 0.09, fog: 0x16233a, fn: 48, ff: 180, top: 0x070d1c, bot: 0x1b2a44, glow: 0.32, gc: 0x8eadff, star: 1.00, cloud: 0x46567a, water: 0x93aac8, night: 1.00 }
+  { t: 0.00, sun: 0x8ea6e4, si: 0.30, hs: 0x2e4066, hg: 0x16221f, hi: 0.42, ai: 0.09, fog: 0x121e33, fn: 58, ff: 210, top: 0x050b1c, bot: 0x16283f, glow: 0.34, gc: 0x93b4ff, star: 1.00, cloud: 0x3d4c6e, water: 0x93aac8, night: 1.00 },
+  { t: 0.20, sun: 0x9fb2e0, si: 0.34, hs: 0x3a4a6c, hg: 0x1d2824, hi: 0.42, ai: 0.09, fog: 0x26364f, fn: 62, ff: 218, top: 0x14213d, bot: 0x34486a, glow: 0.40, gc: 0xa8b8ff, star: 0.72, cloud: 0x4f5f80, water: 0x97add0, night: 0.82 },
+  { t: 0.275, sun: 0xffb27a, si: 0.64, hs: 0xa8b6d0, hg: 0x6f5a40, hi: 0.44, ai: 0.08, fog: 0xe8b49a, fn: 66, ff: 232, top: 0x5d86c4, bot: 0xffc79a, glow: 1.00, gc: 0xffa96a, star: 0.05, cloud: 0xffd2b4, water: 0xc6cfd4, night: 0.20 },
+  { t: 0.355, sun: 0xffe8c6, si: 0.98, hs: 0xc6dcee, hg: 0x6c6a46, hi: 0.42, ai: 0.10, fog: 0xd2e7f4, fn: 74, ff: 258, top: 0x3b8bd0, bot: 0xd3e9f7, glow: 0.62, gc: 0xffdcaa, star: 0.00, cloud: 0xfdfbf4, water: 0xffffff, night: 0.00 },
+  { t: 0.480, sun: 0xfff1d2, si: 1.12, hs: 0xd2e6f6, hg: 0x74754a, hi: 0.42, ai: 0.11, fog: 0xcfe6f4, fn: 78, ff: 266, top: 0x2f7fc9, bot: 0xcfe9f7, glow: 0.56, gc: 0xffe6b4, star: 0.00, cloud: 0xffffff, water: 0xffffff, night: 0.00 },
+  { t: 0.575, sun: 0xffeecb, si: 1.05, hs: 0xd6e8f6, hg: 0x767345, hi: 0.42, ai: 0.10, fog: 0xd2e5f1, fn: 76, ff: 262, top: 0x387fc0, bot: 0xd2e6f3, glow: 0.55, gc: 0xffe3b0, star: 0.00, cloud: 0xfffdf6, water: 0xffffff, night: 0.00 },
+  { t: 0.680, sun: 0xffdfb0, si: 0.96, hs: 0xdcdcd6, hg: 0x767140, hi: 0.41, ai: 0.09, fog: 0xd9e2e4, fn: 72, ff: 246, top: 0x3f88c6, bot: 0xdbeaf2, glow: 0.66, gc: 0xffd49a, star: 0.00, cloud: 0xfff4e2, water: 0xfff6ea, night: 0.00 },
+  { t: 0.745, sun: 0xff8b45, si: 0.78, hs: 0xd0aeb6, hg: 0x6f5540, hi: 0.41, ai: 0.08, fog: 0xf0b295, fn: 66, ff: 232, top: 0x4a6aa8, bot: 0xff9e78, glow: 1.18, gc: 0xff8438, star: 0.06, cloud: 0xffbe9e, water: 0xe8cbb8, night: 0.14 },
+  { t: 0.805, sun: 0xc08aa8, si: 0.36, hs: 0x5b5a86, hg: 0x3a3242, hi: 0.38, ai: 0.06, fog: 0x7f6a8c, fn: 60, ff: 210, top: 0x2a3160, bot: 0xa5648a, glow: 0.74, gc: 0xd58aa8, star: 0.44, cloud: 0xb98fae, water: 0xa9a4bc, night: 0.48 },
+  { t: 0.885, sun: 0x97ace0, si: 0.32, hs: 0x36486c, hg: 0x1c2626, hi: 0.40, ai: 0.08, fog: 0x18253c, fn: 58, ff: 208, top: 0x060c1e, bot: 0x1d2c46, glow: 0.36, gc: 0x9fb4ff, star: 0.92, cloud: 0x46567a, water: 0x97abca, night: 0.96 },
+  { t: 1.00, sun: 0x8ea6e4, si: 0.30, hs: 0x2e4066, hg: 0x16221f, hi: 0.42, ai: 0.09, fog: 0x121e33, fn: 58, ff: 210, top: 0x050b1c, bot: 0x16283f, glow: 0.34, gc: 0x93b4ff, star: 1.00, cloud: 0x3d4c6e, water: 0x93aac8, night: 1.00 }
 ];
 var _kA = new THREE.Color(), _kB = new THREE.Color(), _kC = new THREE.Color();
 
-var _JUNGLE_FOG = new THREE.Color(0x8fae7a);
+var _JUNGLE_FOG = new THREE.Color(0x9fc0a4);
 var _SNOW_FOG = new THREE.Color(0xd7e6f5);
 var _FOGTINT = new THREE.Color(LOOK.fogTint);
 function applySky() {
@@ -31460,6 +31685,17 @@ function applySky() {
   starMat.opacity = L(k0.star, k1.star);
   starField.visible = starMat.opacity > 0.02;
   cloudMat.color.copy(LC('cloud', _kC));
+  /* 🎮 v3.9.9 — 해가 낮게 깔리면(노을) 구름 밑면이 코랄·금빛으로 물든다 */
+  var _lowSun = Math.max(0, 1 - Math.abs(DAY.t - 0.745) / 0.06) + Math.max(0, 1 - Math.abs(DAY.t - 0.275) / 0.05);
+  if (_lowSun > 0.01) {
+    _kA.setHex(0xffb27e);
+    cloudMat.color.lerp(_kA, Math.min(0.62, _lowSun * 0.62));
+    cloudMat.emissive.setHex(0xff9a6a);
+    cloudMat.emissiveIntensity = 0.35 + 0.45 * Math.min(1, _lowSun);
+  } else {
+    cloudMat.emissive.setHex(0x2a3546);
+    cloudMat.emissiveIntensity = 0.55;
+  }
   if (waterMat && waterMat.uniforms) {
     if (waterMat.uniforms.uNight) waterMat.uniforms.uNight.value = L(k0.night, k1.night);
     if (waterMat.uniforms.uSunCol) waterMat.uniforms.uSunCol.value.copy(sun.color).lerp(new THREE.Color(0xffffff), 0.35);
@@ -31468,7 +31704,10 @@ function applySky() {
   DAY.night = L(k0.night, k1.night);
   var el = Math.sin((t - 0.25) * TAU);
   var up = Math.max(0, el), dn = Math.max(0, -el);
-  SUN_OFF.set(46 - 8 * up + 10 * dn, 24 + 56 * up + 28 * dn, 30 + 6 * up - 12 * dn);
+  SUN_OFF.set(46 - 8 * up + 10 * dn, 18 + 50 * up + 26 * dn, 30 + 6 * up - 12 * dn);
+  /* 🎮 v3.9.9 — 해 질 녘·해 뜰 녘엔 해가 낮게 깔려 하늘이 길게 물든다 */
+  var _dusk = Math.max(0, 1 - Math.abs(DAY.t - 0.745) / 0.055) + Math.max(0, 1 - Math.abs(DAY.t - 0.275) / 0.05);
+  if (_dusk > 0) SUN_OFF.y = Math.max(3.5, SUN_OFF.y - 34 * Math.min(1, _dusk));
   skyMat.uniforms.sunDir.value.copy(SUN_OFF).normalize();
 }
 
@@ -43654,9 +43893,14 @@ function sndStep(surface, g, pan, heavy) {
     sNoise({ dur: 0.06, type: 'bandpass', f0: 1300, q: 1.1, vol: 0.028 * v, delay: 0.008, pan: pan });
     return;
   }
-  /* grass (기본) */
-  sNoise({ dur: 0.085, type: 'bandpass', f0: 1050, f1: 620, q: 0.85, vol: 0.055 * v, pan: pan, atk: 0.008 });
-  sNoise({ dur: 0.05, type: 'highpass', f0: 2600, f1: 1700, vol: 0.018 * v, delay: 0.012, pan: pan });
+  /* 🎮 v3.9.9 grass — 맑은 '타탁' 두 박자 (발끝이 풀을 스치는 소리 + 낮게 떨어지는 톡) */
+  var _r = Math.random();
+  var _p = 0.95 + Math.random() * 0.16;                 // 매 걸음 피치 변주 — 기계적이지 않게
+  var _amp = 0.9 + Math.random() * 0.24;
+  sNoise({ dur: 0.052, type: 'bandpass', f0: 1900 * _p, f1: 1150 * _p, q: 1.15, vol: 0.062 * v * _amp, pan: pan, atk: 0.004 });
+  sNoise({ dur: 0.045, type: 'highpass', f0: 3400 * _p, f1: 2400 * _p, vol: 0.022 * v * _amp, delay: 0.006, pan: pan });
+  sOsc({ type: 'sine', f0: 132 * _p, f1: 74 * _p, dur: 0.075, vol: 0.030 * v * _amp, atk: 0.003, cut: 420, pan: pan });
+  if (_r > 0.55) sNoise({ dur: 0.038, type: 'bandpass', f0: 2400 * _p, f1: 1500 * _p, q: 1.3, vol: 0.030 * v * _amp, delay: 0.052, pan: pan });
 }
 
 /* ── 공룡 체급 ────────────────────────────────────────────── */
@@ -44413,6 +44657,7 @@ function v39Jump() {
   var surf = sndSurface(player.pos.x, player.pos.z);
   if (SND.ready) SND.play(surf === 'water' || surf === 'deep' ? 'splash' : 'jump', { gain: 0.9 });
   else { try { sfx('dodge'); } catch (e) { } }
+  try { if (!(surf === 'water' || surf === 'deep')) v399JumpVoice(); } catch (e) { }   // v3.9.9 점프 기합 보이스
   var gy = groundY(player.pos.x, player.pos.z);
   spawnBurst(player.pos.x, gy + 0.06, player.pos.z, 0xd9cdb4, 5, 0.45);
   if (typeof heroPlay === 'function') heroPlay('Jump_Start', { fade: 0.04, restart: true });
@@ -44735,7 +44980,8 @@ function v39FootTick(dt) {
   if (!started || rideDino) { V39_FOOT.ph = 0; return; }
   var spd = player.spd || 0;
   if (spd < 0.5 || V39P.air) { V39_FOOT.ph = 0; return; }
-  V39_FOOT.ph += dt * (2.2 + spd * 1.05);
+  /* 🎮 v3.9.9 — 걷기 2.4 · 조깅 3.4 · 전력질주 4.6 정도로 리듬이 올라간다 */
+  V39_FOOT.ph += dt * (2.0 + spd * 1.28);
   if (V39_FOOT.ph >= Math.PI) {
     V39_FOOT.ph -= Math.PI;
     var surf = sndSurface(player.pos.x, player.pos.z);
@@ -44869,6 +45115,347 @@ renderSheet = function () {
   } catch (e) { }
 };
 
+
+
+/* ── 🎮 v3.9.9 사운드 기본값 — 무조건 켜짐으로 시작한다 ──────────────── */
+var V399SND = { prev: { bgm: 0.55, sfx: 0.85 }, once: 0 };
+var v399SndPaint = {};
+(function () {
+  var o = null;
+  try { o = JSON.parse(localStorage.getItem('wildlife_snd_v399') || 'null'); } catch (e) { o = null; }
+  var KEY = 'wildlife_snd_on_v399';
+  var forced = false;
+  try { forced = localStorage.getItem(KEY) === '1'; } catch (e) { }
+  if (!forced) {
+    /* 이번 버전 첫 실행 — 이전에 꺼 뒀어도 켜짐으로 되돌린다 */
+    SND.muted = false;
+    if ((SND.vol.bgm || 0) <= 0.004) SND.vol.bgm = 0.55;
+    if ((SND.vol.sfx || 0) <= 0.004) SND.vol.sfx = 0.85;
+    if ((SND.vol.master || 0) <= 0.004) SND.vol.master = 0.80;
+    try { localStorage.setItem(KEY, '1'); } catch (e) { }
+  } else if (o) {
+    if (typeof o.bgmPrev === 'number') V399SND.prev.bgm = o.bgmPrev;
+    if (typeof o.sfxPrev === 'number') V399SND.prev.sfx = o.sfxPrev;
+  }
+  if (typeof S !== 'undefined' && S) S.muted = false;
+  sndApply();
+})();
+
+
+
+/* ── 🎮 v3.9.9 점프 여캐 보이스("햣!") ─────────────────────────────────
+   · assets/audio/jump_voice.mp3 (0.29s) · jump_voice_alt.mp3 (0.37s)
+     — edge-tts ko-KR-SunHiNeural 로 만든 실제 사람 목소리 합성(기합)
+   · 효과음 버스로 재생 → 음소거/효과음 볼륨이 그대로 먹는다
+   · 0.22초 쿨다운으로 연속 점프에도 소리가 겹쳐 깨지지 않는다 */
+var V399VOICE = { buf: null, alt: null, loaded: 0, last: -9, fails: 0 };
+function v399VoiceLoad() {
+  if (V399VOICE.loaded || !AC) return;
+  V399VOICE.loaded = 1;
+  function grab(url, slot) {
+    try {
+      fetch(url, { cache: 'force-cache' }).then(function (r) {
+        if (!r.ok) throw new Error('http ' + r.status);
+        return r.arrayBuffer();
+      }).then(function (ab) {
+        return new Promise(function (res) { AC.decodeAudioData(ab, res, function () { res(null); }); });
+      }).then(function (b) {
+        if (b) V399VOICE[slot] = b;
+        else V399VOICE.fails++;
+      }).catch(function () { V399VOICE.fails++; });
+    } catch (e) { V399VOICE.fails++; }
+  }
+  grab('assets/audio/jump_voice.mp3?v=399', 'buf');
+  grab('assets/audio/jump_voice_alt.mp3?v=399', 'alt');
+}
+function v399JumpVoice() {
+  try {
+    if (!AC || AC.state !== 'running' || SND.muted) return false;
+    if (!SND.ready) sndInit();
+    var now = AC.currentTime;
+    if (now - V399VOICE.last < 0.22) return false;      // 연속 점프 겹침 방지
+    var b = V399VOICE.buf || V399VOICE.alt;
+    if (!b) { v399VoiceLoad(); return false; }
+    if (V399VOICE.buf && V399VOICE.alt && Math.random() < 0.42) b = V399VOICE.alt;
+    V399VOICE.last = now;
+    var s = AC.createBufferSource();
+    s.buffer = b;
+    s.playbackRate.value = 0.97 + Math.random() * 0.10;
+    var g = AC.createGain();
+    g.gain.value = 0.9;
+    s.connect(g);
+    g.connect(SND.buses.sfx || AC.destination);
+    s.start(now + 0.01);
+    return true;
+  } catch (e) { return false; }
+}
+/* 사운드가 준비되는 순간 보이스를 미리 받아 둔다 */
+var _v399SndInit = sndInit;
+sndInit = function () {
+  var ok = _v399SndInit();
+  if (ok) v399VoiceLoad();
+  return ok;
+};
+/* 첫 터치/클릭/키 한 번이면 오디오를 깬다 (iOS Safari 정책) */
+(function () {
+  var done = false;
+  function unlock() {
+    if (done) return;
+    try {
+      audioInit();
+      if (AC && AC.state === 'suspended' && AC.resume) AC.resume();
+      if (typeof sndInit === 'function') sndInit();
+      if (AC && AC.state === 'running') { done = true; v399VoiceLoad(); }
+    } catch (e) { }
+  }
+  var evs = ['pointerdown', 'touchstart', 'mousedown', 'click', 'keydown'];
+  for (var i = 0; i < evs.length; i++) {
+    try { document.addEventListener(evs[i], unlock, { capture: true, passive: true }); } catch (e) { }
+  }
+  try { document.addEventListener('visibilitychange', unlock); } catch (e) { }
+})();
+
+/* ── 🎮 v3.9.9 모닥불 — 각진 삼각형 대신 부드러운 화염 빌보드 ───────────
+   · 캔버스로 그린 '불꽃 텍스처'(밝은 심지 → 주황 → 투명)를 애디티브 스프라이트로
+   · 3겹(겉불·속불·심지) + 바닥 숯불 글로우 + 위로 피어오르는 불티(Points)
+   · PointLight 는 기존 루프가 이미 일렁이게 한다 — 여기서는 색/세기만 따뜻하게
+   · draw call: 스프라이트 3 + 숯 1 + 불티 1 = 모닥불당 5개(모바일 OK) */
+var V399_FLAME_TEX = null;
+function v399FlameTex() {
+  if (V399_FLAME_TEX) return V399_FLAME_TEX;
+  var W = 128, H = 192;
+  var cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  var c = cv.getContext('2d');
+  /* 불꽃 모양 — 아래는 둥글게, 위로 갈수록 뾰족하게 */
+  var g = c.createRadialGradient(W / 2, H * 0.72, 4, W / 2, H * 0.62, H * 0.46);
+  g.addColorStop(0.00, 'rgba(255,255,240,1.00)');
+  g.addColorStop(0.18, 'rgba(255,226,150,0.98)');
+  g.addColorStop(0.42, 'rgba(255,164,62,0.72)');
+  g.addColorStop(0.72, 'rgba(238,96,26,0.26)');
+  g.addColorStop(1.00, 'rgba(180,40,10,0.00)');
+  c.fillStyle = g;
+  c.beginPath();
+  c.moveTo(W / 2, 6);
+  c.bezierCurveTo(W * 0.78, H * 0.32, W * 0.96, H * 0.52, W * 0.86, H * 0.78);
+  c.bezierCurveTo(W * 0.78, H * 0.97, W * 0.22, H * 0.97, W * 0.14, H * 0.78);
+  c.bezierCurveTo(W * 0.04, H * 0.52, W * 0.22, H * 0.32, W / 2, 6);
+  c.closePath();
+  c.fill();
+  /* 심지 — 가운데를 한 번 더 밝게 */
+  var g2 = c.createRadialGradient(W / 2, H * 0.76, 2, W / 2, H * 0.72, W * 0.30);
+  g2.addColorStop(0, 'rgba(255,255,250,0.95)');
+  g2.addColorStop(0.55, 'rgba(255,236,180,0.45)');
+  g2.addColorStop(1, 'rgba(255,200,120,0)');
+  c.fillStyle = g2;
+  c.beginPath(); c.ellipse(W / 2, H * 0.74, W * 0.30, H * 0.22, 0, 0, Math.PI * 2); c.fill();
+  /* 가장자리 부드럽게 (페이드 인/아웃) */
+  var fade = c.createLinearGradient(0, 0, 0, H);
+  fade.addColorStop(0.00, 'rgba(0,0,0,0)');
+  fade.addColorStop(0.10, 'rgba(0,0,0,1)');
+  fade.addColorStop(0.88, 'rgba(0,0,0,1)');
+  fade.addColorStop(1.00, 'rgba(0,0,0,0)');
+  c.globalCompositeOperation = 'destination-in';
+  c.fillStyle = 'rgba(0,0,0,1)'; c.fillRect(0, 0, W, H);
+  c.globalCompositeOperation = 'source-over';
+  var t = new THREE.CanvasTexture(cv);
+  t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter;
+  V399_FLAME_TEX = t;
+  return t;
+}
+
+function v399FireUpgrade(g) {
+  var u = g.userData;
+  if (!u || u.type !== 'campfire' || u.v399) return;
+  u.v399 = 1;
+  /* ① 각진 콘 불꽃 제거 */
+  var old = u.flames ? u.flames.slice() : [];
+  for (var i = 0; i < old.length; i++) if (old[i].parent) old[i].parent.remove(old[i]);
+  /* ② 부드러운 화염 3겹 — 앵커(Object3D)에 매달아 기존 일렁임 루프를 그대로 쓴다 */
+  var tex = v399FlameTex();
+  var specs = [
+    { x: 0.00, z: 0.02, y: 0.52, sx: 0.92, sy: 1.34, c: 0xff7a24, o: 0.72 },
+    { x: -0.09, z: -0.05, y: 0.50, sx: 0.62, sy: 1.02, c: 0xffb44e, o: 0.56 },
+    { x: 0.10, z: 0.07, y: 0.48, sx: 0.44, sy: 0.80, c: 0xffe6a8, o: 0.42 }
+  ];
+  var flames = [];
+  for (var s = 0; s < specs.length; s++) {
+    var S = specs[s];
+    var anchor = new THREE.Object3D();
+    anchor.position.set(S.x, S.y, S.z);
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: tex, color: S.c, transparent: true, opacity: S.o,
+      depthWrite: false, blending: THREE.AdditiveBlending, fog: false
+    }));
+    sp.scale.set(S.sx, S.sy, 1);
+    sp.renderOrder = 3;
+    anchor.add(sp);
+    g.add(anchor);
+    flames.push(anchor);
+  }
+  u.flames = flames;
+  /* ③ 바닥 숯불 글로우 */
+  try {
+    var coalMat = new THREE.MeshBasicMaterial({
+      color: 0xff5a1e, transparent: true, opacity: 0.42,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    });
+    var coal = new THREE.Mesh(new THREE.CircleGeometry(0.46, 20), coalMat);
+    coal.rotation.x = -Math.PI / 2;
+    coal.position.y = 0.075;
+    coal.renderOrder = 2;
+    g.add(coal);
+    u.coal = coal;
+  } catch (e) { }
+  /* ④ 불티 — 위로 사뿐히 떠오르는 작은 점 20개 (한 draw call) */
+  try {
+    var N = 20, pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
+    var phase = new Float32Array(N), spd = new Float32Array(N), rad = new Float32Array(N), ang = new Float32Array(N);
+    for (var k = 0; k < N; k++) {
+      phase[k] = Math.random(); spd[k] = 0.45 + Math.random() * 0.55;
+      rad[k] = Math.random() * 0.26; ang[k] = Math.random() * TAU;
+      pos[k * 3] = Math.cos(ang[k]) * rad[k];
+      pos[k * 3 + 1] = 0.5 + phase[k] * 1.5;
+      pos[k * 3 + 2] = Math.sin(ang[k]) * rad[k];
+      col[k * 3] = 1.0; col[k * 3 + 1] = 0.72; col[k * 3 + 2] = 0.32;
+    }
+    var sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    sg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    var sm = new THREE.PointsMaterial({
+      size: 0.075, sizeAttenuation: true, vertexColors: true, transparent: true,
+      opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending, fog: false
+    });
+    var sparks = new THREE.Points(sg, sm);
+    sparks.frustumCulled = false;
+    sparks.renderOrder = 4;
+    var t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now()) * 0.001;
+    sparks.onBeforeRender = function () {
+      if (!sparks.visible) return;
+      var t = ((typeof performance !== 'undefined' ? performance.now() : Date.now()) * 0.001) - t0;
+      var p = sg.attributes.position.array, cc = sg.attributes.color.array;
+      for (var q = 0; q < N; q++) {
+        var f = (phase[q] + t * spd[q]) % 1;
+        p[q * 3] = Math.cos(ang[q] + t * 0.9) * (rad[q] + f * 0.16);
+        p[q * 3 + 1] = 0.46 + f * 1.65;
+        p[q * 3 + 2] = Math.sin(ang[q] + t * 0.9) * (rad[q] + f * 0.16);
+        var br = (1 - f) * (0.55 + 0.45 * Math.sin(t * 9 + q));
+        cc[q * 3] = br; cc[q * 3 + 1] = br * 0.66; cc[q * 3 + 2] = br * 0.26;
+      }
+      sg.attributes.position.needsUpdate = true;
+      sg.attributes.color.needsUpdate = true;
+    };
+    g.add(sparks);
+    u.sparks = sparks;
+  } catch (e) { }
+  /* ⑤ 불빛을 조금 더 따뜻하고 넓게 */
+  if (u.light) { u.light.color.setHex(0xffb070); u.light.distance = 13; u.lightBase = 0.9; }
+  /* 꺼짐 상태 반영 */
+  if (u.flames) for (var ff = 0; ff < u.flames.length; ff++) u.flames[ff].visible = arguments[1] !== false;
+  if (u.coal) u.coal.visible = arguments[1] !== false;
+  if (u.sparks) u.sparks.visible = arguments[1] !== false;
+}
+
+var _v399MakeCampfire = makeCampfire;
+makeCampfire = function () {
+  var g = _v399MakeCampfire();
+  try { v399FireUpgrade(g, true); } catch (e) { if (window.__gameErrors) window.__gameErrors.push('fire:' + e.message); }
+  return g;
+};
+/* 구조물 정의가 원래 함수를 붙들고 있었으므로 같이 바꿔 준다 */
+try { if (typeof STRUCT_DEF !== 'undefined' && STRUCT_DEF.campfire) STRUCT_DEF.campfire.make = makeCampfire; } catch (e) { }
+/* 이미 세워 둔 모닥불도 손본다 (세이브 복원 직후) */
+function v399FireAll() {
+  for (var i = 0; i < structures.length; i++) {
+    var st = structures[i];
+    if (st.type !== 'campfire' || !st.group) continue;
+    try { v399FireUpgrade(st.group, st.lit !== false); } catch (e) { }
+  }
+}
+/* 2초에 한 번, 아직 손보지 않은 모닥불을 찾아 바꾼다 (섬 이동·세이브 복원 포함) */
+var _v399HUDfire = updateHUD;
+var _v399FireT = 0;
+updateHUD = function (dt) {
+  _v399HUDfire(dt);
+  _v399FireT += (dt || 0);
+  if (_v399FireT > 2) { _v399FireT = 0; try { v399FireAll(); } catch (e) { } }
+};
+setTimeout(function () { try { v399FireAll(); } catch (e) { } }, 1500);
+
+/* ── 🎮 v3.9.9 설정 시트 사운드 — 배경음/효과음 켜고 끄기 + 볼륨 ──────── */
+var _v399RenderSheet = renderSheet;
+renderSheet = function () {
+  _v399RenderSheet();
+  try {
+    if (sheetMode !== 'set' || !sheetBody) return;
+    var recs = sheetBody.querySelectorAll('.rec');
+    for (var i = recs.length - 1; i >= 0; i--) {
+      var tx = recs[i].textContent || '';
+      if (tx.indexOf('사운드') >= 0 && recs[i].querySelector('button')) {
+        if (recs[i].parentNode) recs[i].parentNode.removeChild(recs[i]);
+      }
+    }
+    if (sheetBody.querySelector('.v399snd')) return;
+    var box = document.createElement('div');
+    box.className = 'v399snd';
+    box.innerHTML =
+      '<div class="v399hd">🔊 사운드 <em>이 기기에 저장돼요</em></div>' +
+      '<div class="v399row" data-k="bgm"><span>🎵 배경음</span><button class="v399t"></button>' +
+        '<input type="range" min="0" max="100" step="1"><b>0</b></div>' +
+      '<div class="v399row" data-k="sfx"><span>🔔 효과음</span><button class="v399t"></button>' +
+        '<input type="range" min="0" max="100" step="1"><b>0</b></div>';
+    var rows = box.querySelectorAll('.v399row');
+    for (var r = 0; r < rows.length; r++) {
+      (function (row) {
+        var key = row.getAttribute('data-k');
+        var btn = row.querySelector('.v399t');
+        var inp = row.querySelector('input');
+        var out = row.querySelector('b');
+        function paint() {
+          var on = (SND.vol[key] || 0) > 0.004;
+          btn.classList.toggle('on', on);
+          btn.textContent = on ? '켜짐' : '꺼짐';
+          var v = Math.round((SND.vol[key] || 0) * 100);
+          inp.value = v;
+          out.textContent = v;
+          inp.style.setProperty('--p', v + '%');
+        }
+        v399SndPaint[key] = paint;
+        inp.addEventListener('input', function () {
+          SND.vol[key] = (inp.value | 0) / 100;
+          if (key === 'bgm') sndYtVolume();
+          sndApply(); paint();
+        });
+        inp.addEventListener('change', function () {
+          if (key === 'sfx' && SND.vol.sfx > 0.004) SND.play('uiTap');
+        });
+        btn.addEventListener('click', function () {
+          var on = (SND.vol[key] || 0) > 0.004;
+          if (on) { V399SND.prev[key] = SND.vol[key]; SND.vol[key] = 0; }
+          else { SND.vol[key] = V399SND.prev[key] || (key === 'bgm' ? 0.55 : 0.85); }
+          sndApply(); paint();
+          v399SndSave();
+          if (!on) SND.play('uiTap');
+        });
+        if (!V399SND.once) {
+          if ((SND.vol[key] || 0) <= 0.004) V399SND.prev[key] = (key === 'bgm' ? 0.55 : 0.85);
+          paint();
+        }
+      })(rows[r]);
+    }
+    V399SND.once = 1;
+    if (sheetBody.firstChild) sheetBody.insertBefore(box, sheetBody.firstChild);
+    else sheetBody.appendChild(box);
+  } catch (e) { if (window.__gameErrors) window.__gameErrors.push('v399set:' + e.message); }
+};
+function v399SndSave() {
+  try {
+    localStorage.setItem('wildlife_snd_v399', JSON.stringify({
+      bgm: SND.vol.bgm, sfx: SND.vol.sfx, bgmPrev: V399SND.prev.bgm, sfxPrev: V399SND.prev.sfx
+    }));
+  } catch (e) { }
+}
+
 /* ── 4) 개발자 메뉴 (숨김) ───────────────────────────────────── */
 var DEV39 = { on: false, fps: false };
 function devAvailable() {
@@ -44977,7 +45564,7 @@ function v39Comfort() {
     LOOK.sunMul = 1.06;
     LOOK.hemiMul = 1.17;
     LOOK.ambMul = 1.26;
-    LOOK.fogTintAmt = 0.14;
+    LOOK.fogTintAmt = 0.06;
     if (renderer) {
       renderer.toneMappingExposure = LOOK.exp;
       if (THREE.PCFSoftShadowMap !== undefined) {
@@ -45012,7 +45599,7 @@ try { sndLoad(); } catch (e) { }
 (function () {
   var f = $id('startFoot');
   if (!f) return;
-  f.innerHTML = 'WILD LIFE · v3.9.8 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 초록 버튼/Space';
+  f.innerHTML = 'WILD LIFE · v3.9.9 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
 })();
 
 /* ── 8) 검수 API ─────────────────────────────────────────────── */
@@ -45276,6 +45863,9 @@ function v391BuildAct2() {
 
 /* 지금 누를 수 있는 상호작용 하나 */
 function v391InteractCtx() {
+  /* 🎮 v3.9.9 — 적대 공룡과 교전 중이면 채집·상호작용 버튼을 띄우지 않는다.
+     충분히 멀어져 공격 모드가 풀린 뒤(1.6초 여유)에만 다시 뜬다. */
+  if (v399CombatBlock()) return null;
   /* ① 내 공룡 — 쓰러졌거나 다쳤으면 열매 주기 */
   var pet = (typeof nearestTamed === 'function') ? nearestTamed(3.6) : null;
   if (pet && !pet.dead && !pet.mounted && !rideDino) {
@@ -45309,6 +45899,30 @@ function v391InteractCtx() {
     }
   }
   return null;
+}
+
+/* ── 🎮 v3.9.9 전투 판정 — 채집 버튼 숨김 ───────────────────────────── */
+var V399 = { ver: '3.9.9', until: 0, holdMs: 1600 };
+function v399CombatPressure() {
+  /* 13m 안의 적대 공룡이 나를 보고 있거나(aggro) 달려드는 중이면 '전투 중' */
+  for (var i = 0; i < dinos.length; i++) {
+    var d = dinos[i];
+    if (!d || d.dead || d.tamed || d.mounted) continue;
+    var A = DINO_AI[d.kind];
+    if (!A || A.type === 'pet') continue;                 // 익룡 같은 길들임 대상은 제외
+    var dd = Math.hypot(d.x - player.pos.x, d.z - player.pos.z);
+    if (dd > 13) continue;
+    if (d.aggro || (d.provoked || 0) > 0 || d.cstate === 'chase' || d.cstate === 'attack' ||
+        d.cstate === 'windup' || d.cstate === 'pounce' || d.cstate === 'charge') return true;
+  }
+  if (typeof LOCK !== 'undefined' && LOCK && LOCK.t > 0) return true;   // 교전 락온
+  return false;
+}
+function v399CombatBlock() {
+  var p = v399CombatPressure();
+  var now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+  if (p) V399.until = now + V399.holdMs;
+  return now < V399.until;
 }
 
 function v391Interact() {
@@ -45358,6 +45972,147 @@ updateHUD = function (dt) {
 };
 
 /* ── 4) 화면 탭으로 채집 (듀랑고 방식) ───────────────────────────────── */
+
+/* ── 🎮 v3.9.9 검수 훅 — HUD 배치·색·전투 중 채집 숨김 ───────────────── */
+if (window.__game) {
+  window.__game.v399 = {
+    ver: '3.9.9',
+    hud: function () {
+      function box(el) {
+        if (!el) return null;
+        var r = el.getBoundingClientRect();
+        return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), right: Math.round(r.right), bottom: Math.round(r.bottom) };
+      }
+      function cs(el, props) {
+        if (!el) return null;
+        var c = getComputedStyle(el), o = {};
+        for (var i = 0; i < props.length; i++) o[props[i]] = c[props[i]];
+        return o;
+      }
+      var icons = [], list = document.querySelectorAll('#hud .iconrow .iconbtn');
+      for (var i = 0; i < list.length; i++) {
+        var b = list[i], lab = b.querySelector('.icl'), r = b.getBoundingClientRect();
+        icons.push({ id: b.id, label: lab ? lab.textContent : '', w: Math.round(r.width), h: Math.round(r.height), right: Math.round(r.right), labelColor: lab ? getComputedStyle(lab).color : null });
+      }
+      var bb = $id('btnBuild');
+      return {
+        vw: window.innerWidth, vh: window.innerHeight,
+        icons: icons,
+        iconsOverflow: icons.length ? icons[icons.length - 1].right > window.innerWidth : null,
+        buildBottomShown: !!(bb && bb.offsetParent !== null),
+        buildTop: box($id('btnBuildTop')),
+        act: box($id('btnAct')), actLabel: $id('actLabel') ? $id('actLabel').textContent : '',
+        actStyle: cs($id('btnAct'), ['backgroundImage', 'borderTopColor', 'color']),
+        actLabelColor: $id('actLabel') ? getComputedStyle($id('actLabel')).color : null,
+        jump: box($id('btnJump')),
+        jumpStyle: cs($id('btnJump'), ['backgroundImage', 'borderTopColor', 'color']),
+        skillStyle: cs($id('btnSkill'), ['backgroundImage', 'borderTopColor', 'color']),
+        dodgeStyle: cs($id('btnDodge'), ['backgroundImage', 'borderTopColor', 'color']),
+        skillLabelColor: $id('btnSkill') && $id('btnSkill').querySelector('.sl') ? getComputedStyle($id('btnSkill').querySelector('.sl')).color : null,
+        dodgeLabelColor: $id('btnDodge') && $id('btnDodge').querySelector('.dl') ? getComputedStyle($id('btnDodge').querySelector('.dl')).color : null,
+        act2: box($id('btnAct2')), act2Label: $id('act2Label') ? $id('act2Label').textContent : '',
+        act2Shown: !!($id('btnAct2') && $id('btnAct2').offsetParent !== null),
+        act2Style: cs($id('btnAct2'), ['backgroundImage', 'borderTopColor', 'color']),
+        act2LabelColor: $id('act2Label') ? getComputedStyle($id('act2Label')).color : null,
+        qslot: box($id('qslot')),
+        qhand: !!document.querySelector('#qslot .qhandico'),
+        combat: v399CombatBlock(), combatRaw: v399CombatPressure()
+      };
+    },
+    /* 검수용 — 가장 가까운 야생 공룡을 교전 상태로 만들거나(기본) 풀어 놓는다 */
+    combat: function (on) {
+      var best = null, bd = 1e9;
+      for (var i = 0; i < dinos.length; i++) {
+        var d = dinos[i];
+        if (!d || d.dead || d.tamed || d.mounted) continue;
+        var A = DINO_AI[d.kind];
+        if (!A || A.type === 'pet') continue;
+        var dd = Math.hypot(d.x - player.pos.x, d.z - player.pos.z);
+        if (dd < bd) { bd = dd; best = d; }
+      }
+      if (!best) return 'none';
+      if (on === false) {
+        best.aggro = 0; best.provoked = 0; best.cstate = 'idle'; best.stateT = 0.2;
+        best.x = player.pos.x + 55; best.z = player.pos.z + 55;   /* 충분히 멀리 */
+        best.group.position.set(best.x, terrainH(best.x, best.z), best.z);
+        V399.until = 0;
+        return { on: false, kind: best.kind, dd: 78 };
+      }
+      /* 7m 앞으로 데려와 교전 상태로 만든다 */
+      var _a = 0.8;
+      best.x = player.pos.x + Math.sin(_a) * 7; best.z = player.pos.z + Math.cos(_a) * 7;
+      best.group.position.set(best.x, terrainH(best.x, best.z), best.z);
+      best.dead = false; best.hp = best.max; best.group.visible = true; best.frozen = false;
+      best.aggro = 1; best.provoked = 120; best.cstate = 'chase'; best.stateT = 0.3;
+      return { on: true, kind: best.kind, dd: 7, block: v399CombatBlock() };
+    },
+    /* 검수용 — dt 를 건너뛰고 즉시 전투 여유 시간을 비운다 */
+    clearCombat: function () { V399.until = 0; return v399CombatBlock(); },
+    /* 검수용 — 바로 앞에 모닥불을 세운다 */
+    makeFire: function () {
+      var _dx = -camDir.x, _dz = -camDir.z, _l = Math.hypot(_dx, _dz) || 1;
+      var x = player.pos.x + (_dx / _l) * 2.3, z = player.pos.z + (_dz / _l) * 2.3;
+      try { placeStructure('campfire', x, z, 0, 1); return this.fire(); }
+      catch (e) { return 'err:' + e.message; }
+    },
+    /* 검수용 — 카메라 피치(도)와 줌을 직접 잡는다 (하늘·지평선 컷) */
+    cam: function (pitchDeg, zoom) {
+      var p = (pitchDeg === undefined ? 37 : pitchDeg) * Math.PI / 180;
+      camDir.set(Math.sin(CAM_YAW) * Math.cos(p), Math.sin(p), Math.cos(CAM_YAW) * Math.cos(p)).normalize();
+      if (zoom) camZoom = zoom;
+      return __game.snapCam();
+    },
+    /* 모닥불 상태 — 새 화염(스프라이트)으로 바뀌었는지 */
+    fire: function () {
+      var out = [];
+      for (var i = 0; i < structures.length; i++) {
+        var st = structures[i];
+        if (st.type !== 'campfire') continue;
+        var u = st.group && st.group.userData;
+        out.push({
+          x: +st.x.toFixed(1), z: +st.z.toFixed(1), lit: st.lit !== false,
+          upgraded: !!(u && u.v399), sprites: !!(u && u.flames && u.flames[0] && u.flames[0].children && u.flames[0].children.length),
+          sparks: !!(u && u.sparks), coal: !!(u && u.coal),
+          d: +Math.hypot(st.x - player.pos.x, st.z - player.pos.z).toFixed(2)
+        });
+      }
+      return out;
+    },
+    voice: function () {
+      return { loaded: V399VOICE.loaded, buf: !!V399VOICE.buf, alt: !!V399VOICE.alt, fails: V399VOICE.fails, last: +V399VOICE.last.toFixed(2) };
+    },
+    jumpVoice: function () { return v399JumpVoice(); },
+    jump: function () { return v39Jump(); },
+    nodes: function () {
+      var out = {};
+      for (var i = 0; i < nodes.length; i++) {
+        var nd = nodes[i];
+        if (nd.dead) continue;
+        var k = nd.kind;
+        if (!out[k]) out[k] = { n: 0, sc: +(nd.group.scale.x).toFixed(2), dd: 999 };
+        out[k].n++;
+        var dd = Math.hypot(nd.x - player.pos.x, nd.z - player.pos.z);
+        if (dd < out[k].dd) out[k].dd = +dd.toFixed(1);
+      }
+      return out;
+    },
+    /* 가장 가까운 채집물 쪽으로 1.4m 앞까지 이동 (상호작용 버튼 확인) */
+    goNode: function (kind) {
+      var best = null, bd = 1e9;
+      for (var i = 0; i < nodes.length; i++) {
+        var nd = nodes[i];
+        if (!nd || nd.dead) continue;
+        if (kind && nd.kind !== kind) continue;
+        var dd = Math.hypot(nd.x - player.pos.x, nd.z - player.pos.z);
+        if (dd < bd) { bd = dd; best = nd; }
+      }
+      if (!best) return 'none';
+      var ang = Math.atan2(best.x - player.pos.x, best.z - player.pos.z);
+      return __game.teleport(best.x - Math.sin(ang) * 1.35, best.z - Math.cos(ang) * 1.35);
+    }
+  };
+}
+
 function pickNodeAt(clientX, clientY) {
   if (!renderer) return null;
   _ndc.x = (clientX / window.innerWidth) * 2 - 1;
