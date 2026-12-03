@@ -48875,6 +48875,28 @@ function v3911BladeBrush(c, x0, y0, len, wid, ang, bend, cRoot, cMid, cTip, alph
   c.globalAlpha = 1;
 }
 
+/* 🧱 v3.9.12 — 캔버스를 DataTexture 로 굽는다.
+   브라우저가 메모리 압박에서 캔버스 백킹스토어를 회수하면(투명해짐) CanvasTexture 는
+   알파가 0이 되어 잔디가 통째로 사라진다. 픽셀을 Uint8Array 로 들고 있으면 그런 일이 없다.
+   (캔버스 y는 위→아래, 텍스처 v는 아래→위라서 행을 뒤집어 넣는다) */
+function v3912DataTex(cv) {
+  var w = cv.width, h = cv.height;
+  var img = cv.getContext('2d').getImageData(0, 0, w, h);
+  var src = img.data, out = new Uint8Array(w * h * 4);
+  var row = w * 4;
+  for (var y = 0; y < h; y++) {
+    var sy = (h - 1 - y) * row, dy = y * row;
+    out.set(src.subarray(sy, sy + row), dy);
+  }
+  var t = new THREE.DataTexture(out, w, h, THREE.RGBAFormat);
+  t.needsUpdate = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  return t;
+}
+
 /* 🌿 v3.9.12 잔디 아틀라스 — 짧고 촘촘한 잔디 다발 4종 (512² · 2×2)
    · 잎은 끝까지 불투명(알파 0.5~1.0)하고 가장자리는 캔버스 AA로만 부드럽게.
      → alphaToCoverage + MSAA 에서 점박이/지글거림 없이 매끄러운 윤곽이 나온다.
@@ -48962,12 +48984,7 @@ function v3910GrassAtlas() {
   }
   c.putImageData(d, 0, 0);
 
-  var t = new THREE.CanvasTexture(cv);
-  t.anisotropy = 4;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.magFilter = THREE.LinearFilter;
-  t.premultiplyAlpha = false;
-  return t;
+  return v3912DataTex(cv);
 }
 
 var V3910_GRASS_MAT = null;
@@ -49272,11 +49289,7 @@ function v3910FlowerAtlas() {
     petalHead(o.x, o.y, 66, 74, 17, 5, '#a789e6', '#7d5fc0', '#f3e6a2', '#d9c777');
   })();
 
-  var t = new THREE.CanvasTexture(cv);
-  t.anisotropy = 4;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.magFilter = THREE.LinearFilter;
-  return t;
+  return v3912DataTex(cv);
 }
 
 var V3910_FLOWER_CELLS = [[0, 0, 256, 256], [256, 0, 256, 256], [0, 256, 256, 256], [256, 256, 256, 256]];
@@ -49408,7 +49421,8 @@ function v3910SmokeTex() {
     g2.addColorStop(0, 'rgba(252,250,244,0.30)'); g2.addColorStop(1, 'rgba(252,250,244,0)');
     c.fillStyle = g2; c.beginPath(); c.arc(x, y, rr, 0, TAU); c.fill();
   }
-  var t = new THREE.CanvasTexture(cv);
+  var t = v3912DataTex(cv);
+  t.generateMipmaps = false;
   t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter;
   V3910_SMOKE_TEX = t;
   return t;
@@ -49468,7 +49482,10 @@ function v3910PollenTex() {
   g.addColorStop(0.35, 'rgba(255,253,235,0.55)');
   g.addColorStop(1, 'rgba(255,250,225,0)');
   c.fillStyle = g; c.fillRect(0, 0, S, S);
-  V3910_POLLEN_TEX = new THREE.CanvasTexture(cv);
+  V3910_POLLEN_TEX = v3912DataTex(cv);
+  V3910_POLLEN_TEX.generateMipmaps = false;
+  V3910_POLLEN_TEX.minFilter = THREE.LinearFilter;
+  V3910_POLLEN_TEX.magFilter = THREE.LinearFilter;
   return V3910_POLLEN_TEX;
 }
 
@@ -49826,6 +49843,77 @@ window.__game.v3912 = {
     var f = [];
     for (var k in V3910.flowers) { var fm = V3910.flowers[k] && V3910.flowers[k].material; if (fm) { fm.alphaToCoverage = !!on; fm.needsUpdate = true; f.push(k); } }
     return { a2c: !!m.alphaToCoverage, flowers: f.length };
+  },
+  texProbe: function () {
+    var t = V3910.grassTex;
+    if (!t || !t.image) return null;
+    var cv = t.image, c = cv.getContext('2d');
+    var d = c.getImageData(0, 0, cv.width, cv.height).data;
+    var nz = 0, sum = 0, n = 0, step = 4 * 331;
+    for (var i = 3; i < d.length; i += step) { sum += d[i]; if (d[i] > 8) nz++; n++; }
+    return { w: cv.width, h: cv.height, ver: t.version, avgA: Math.round(sum / Math.max(1, n)), solid: nz, n: n };
+  },
+  texReup: function () { if (V3910.grassTex) V3910.grassTex.needsUpdate = true; return 'ok'; },
+  canvasProbe: function () {
+    function alphaOf(t) {
+      if (!t || !t.image || !t.image.getContext) return null;
+      try {
+        var cv = t.image, c = cv.getContext('2d');
+        var d = c.getImageData(0, 0, cv.width, cv.height).data;
+        var sum = 0, n = 0;
+        for (var i = 0; i < d.length; i += 4 * 331) { sum += d[i + 3]; n++; }
+        return Math.round(sum / Math.max(1, n));
+      } catch (e) { return 'err'; }
+    }
+    function lumOf(t) {
+      if (!t || !t.image || !t.image.getContext) return null;
+      try {
+        var cv = t.image, c = cv.getContext('2d');
+        var d = c.getImageData(0, 0, cv.width, cv.height).data;
+        var sum = 0, n = 0;
+        for (var i = 0; i < d.length; i += 4 * 331) { sum += (d[i] + d[i + 1] + d[i + 2]) / 3; n++; }
+        return Math.round(sum / Math.max(1, n));
+      } catch (e) { return 'err'; }
+    }
+    return {
+      grassA: alphaOf(V3910.grassTex),
+      flowerA: alphaOf(V3910.flowerTex),
+      groundLum: (typeof VEG2 !== 'undefined' && VEG2.tex) ? lumOf(VEG2.tex.ground_grass) : null,
+      lost: renderer.getContext().isContextLost(),
+      ctxVer: V3910.grassTex ? V3910.grassTex.version : null
+    };
+  },
+  probe: function () {
+    var P = V3912_POST, wasOn = P.on;
+    P.on = false;
+    renderer.info.autoReset = false; renderer.info.reset();
+    _v3912R(scene, camera);
+    var t = renderer.info.render.triangles, c = renderer.info.render.calls;
+    renderer.info.autoReset = true;
+    P.on = wasOn;
+    var g = V3910.grass[ISLE.cur];
+    return { tris: t, calls: c, grassVis: g ? g.visible : null, grassCount: g ? g.count : null,
+      fogNear: scene.fog ? +scene.fog.near.toFixed(1) : null, fogFar: scene.fog ? +scene.fog.far.toFixed(1) : null,
+      shadow: !!renderer.shadowMap.enabled, prog: (g && g.material.program) ? 1 : 0 };
+  },
+  diag: function () {
+    var g = V3910.grass[ISLE.cur], r = renderer.info.render;
+    var a = g ? g.instanceMatrix.array : null;
+    return {
+      calls: r.calls, tris: r.triangles,
+      vis: g ? g.visible : null, pvis: (g && g.parent) ? g.parent.visible : null,
+      count: g ? g.count : null, matVis: g ? g.material.visible : null,
+      m0: a ? [+a[0].toFixed(3), +a[5].toFixed(3), +a[12].toFixed(2), +a[13].toFixed(2), +a[14].toFixed(2)] : null,
+      flat: +V3912U.flatten.value.toFixed(2),
+      player: [+V3912U.player.value.x.toFixed(2), +V3912U.player.value.z.toFixed(2)],
+      time: +V3912U.time.value.toFixed(1),
+      kids: scene.children.length,
+      sunI: +sun.intensity.toFixed(2), sunC: sun.color.getHexString(),
+      hemiI: +hemi.intensity.toFixed(2), exp: +renderer.toneMappingExposure.toFixed(2),
+      fog: scene.fog ? scene.fog.color.getHexString() : null,
+      day: (typeof DAY !== 'undefined' && DAY) ? +DAY.t.toFixed(3) : null,
+      uNan: [V3912U.flatten.value, V3912U.player.value.x, V3912U.player.value.z, V3912U.time.value].some(function(v){return isNaN(v);})
+    };
   },
   grassInfo: function () {
     var m = V3910.grass[ISLE.cur];
