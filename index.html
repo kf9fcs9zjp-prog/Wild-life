@@ -45132,7 +45132,6 @@ var v399SndPaint = {};
     if ((SND.vol.bgm || 0) <= 0.004) SND.vol.bgm = 0.55;
     if ((SND.vol.sfx || 0) <= 0.004) SND.vol.sfx = 0.85;
     if ((SND.vol.master || 0) <= 0.004) SND.vol.master = 0.80;
-    try { localStorage.setItem(KEY, '1'); } catch (e) { }
   } else if (o) {
     if (typeof o.bgmPrev === 'number') V399SND.prev.bgm = o.bgmPrev;
     if (typeof o.sfxPrev === 'number') V399SND.prev.sfx = o.sfxPrev;
@@ -45594,6 +45593,21 @@ v39Comfort();
 
 /* ── 6) 부팅 시 사운드 설정 복원 ─────────────────────────────── */
 try { sndLoad(); } catch (e) { }
+/* 🎮 v3.9.9 — 저장된 설정을 읽은 '뒤에' 이번 버전 첫 실행이면 사운드를 켜짐으로 되돌린다 */
+try {
+  var _K399 = 'wildlife_snd_on_v399';
+  if (localStorage.getItem(_K399) !== '1') {
+    SND.muted = false;
+    if ((SND.vol.master || 0) <= 0.004) SND.vol.master = 0.80;
+    if ((SND.vol.bgm || 0) <= 0.004) SND.vol.bgm = 0.55;
+    if ((SND.vol.sfx || 0) <= 0.004) SND.vol.sfx = 0.85;
+    if (typeof S !== 'undefined' && S) S.muted = false;
+    muted = false;
+    sndApply();
+    localStorage.setItem(_K399, '1');
+    if (window.__gameErrors) window.__gameErrors.push('snd:forced-on');
+  }
+} catch (e) { }
 
 /* ── 7) 시작 화면 안내 문구 (점프 안내 추가) ─────────────────── */
 (function () {
