@@ -48745,8 +48745,7 @@ function v3910GrassAtlasFromPhoto(img) {
   for (var k = 0; k < a.length; k += 4) {
     var al = a[k + 3];
     if (!al) continue;
-    var f = 1.0;
-    if (al < 220) f = 1.0 + (1.0 - al / 255) * 0.55;   /* 반투명 경계의 검은 테 완화 */
+    var f = al < 200 ? 0.92 : 1.0;                     /* 반투명 경계의 흰 테 방지 */
     a[k] = Math.min(255, a[k] * 0.96 * f);
     a[k + 1] = Math.min(255, a[k + 1] * 1.00 * f);
     a[k + 2] = Math.min(255, a[k + 2] * 0.86 * f);
@@ -48864,7 +48863,7 @@ function v3910GrassMat() {
   if (V3910_GRASS_MAT) return V3910_GRASS_MAT;
   V3910_GRASS_MAT = v3910Sway(new THREE.MeshLambertMaterial({
     color: 0xffffff, vertexColors: true, map: V3910.grassTex,
-    alphaTest: 0.32, side: THREE.DoubleSide
+    alphaTest: 0.26, side: THREE.DoubleSide
   }));
   return V3910_GRASS_MAT;
 }
