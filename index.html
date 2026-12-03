@@ -2951,7 +2951,7 @@ body.targeting .toasts{top:calc(env(safe-area-inset-top) + 172px) !important}
 
 /* @@V399CSS@@ */
 /* ==========================================================================
-   🎮 WILD LIFE v3.9.9 — HUD 톤 통일
+   🎮 WILD LIFE v3.9.10 — 초원 · 들꽃 · 흙길 비주얼 업그레이드
    · 쨍한 주황(공격)·연두(점프·약초 줍기) 원색 배경을 지우고
      상단 아이콘 바와 같은 '다크 글래스 + 얇은 골드/민트 테두리 + 흰색 글씨'로 맞춘다
    · 상단 아이콘 밑에 이름표(설치·제작·지도·가방·도감·음악·소리·설정)
@@ -3290,7 +3290,7 @@ body.targeting .toasts{top:calc(env(safe-area-inset-top) + 172px) !important}
       </div>
       <div class="startSaveLine" id="startSaveLine"><span>저장 없음 · 새로 시작해요</span></div>
     </div>
-    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.9 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
+    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.10 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
   </div>
 
   <div class="slotPanel" id="slotPanel">
@@ -45613,7 +45613,7 @@ try {
 (function () {
   var f = $id('startFoot');
   if (!f) return;
-  f.innerHTML = 'WILD LIFE · v3.9.9 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
+  f.innerHTML = 'WILD LIFE · v3.9.10 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
 })();
 
 /* ── 8) 검수 API ─────────────────────────────────────────────── */
@@ -48405,6 +48405,1146 @@ window.__game.v394 = {
       rows.push({ name: b ? b.textContent : '', pulse: list[i].classList.contains('v394pulse'), btn: (list[i].querySelector('button') || {}).textContent, ct: (list[i].querySelector('.ct') || {}).textContent });
     }
     return { open: open, mode: mode, rows: rows };
+  }
+};
+
+/* ═══════════════════════════════════════════════════════════════════════
+   🌾 v3.9.10 — 초원 · 들꽃 · 흙길 비주얼 업그레이드
+   ---------------------------------------------------------------
+   · 실사 풀포기 아틀라스(grass_atlas.png)를 카드 인스턴싱으로 깔아
+     종아리~무릎 높이의 풍성한 초원을 만든다(뿌리 진한 초록 → 끝 라임).
+   · 하얀 데이지 · 노란 들꽃 · 보라 야생화를 군락 단위로 심는다.
+   · 캠프를 지나는 흙길 마스크를 캔버스로 그려 바닥 셰이더와
+     풀·꽃 스폰에 함께 쓴다(길 위엔 풀이 짧고 성기다).
+   · 바닥은 3겹 텍스처 위에 흙길·이끼·큰 얼룩 음영을 얹어 질감을 살린다.
+   · 따스한 햇살 톤 + 모닥불 연기 + 떠다니는 꽃가루.
+   ---------------------------------------------------------------
+   기존 v3.9.9 의 HUD·사운드·전투·모닥불 불꽃은 건드리지 않는다.
+   =============================================================== */
+var V3910 = {
+  ver: '3.9.10',
+  grassTex: null, flowerTex: null,
+  grass: {}, flowers: {},
+  mask: null, maskData: null,
+  groundUni: null, groundOn: false,
+  smoke: [], pollen: null,
+  built: {},
+  fail: [],
+  stats: { grass: 0, daisy: 0, yellow: 0, purple: 0, violet: 0, calls: 0, tris: 0 },
+  cfg: {
+    grassHome: 54000, grassLow: 27000,
+    grassJungle: 24000, grassTundra: 9000,
+    daisy: 2400, yellow: 1700, purple: 1500, violet: 620
+  }
+};
+
+/* ── 값 노이즈 (마스크 얼룩용) ───────────────────────────────────── */
+function v3910Hash(ix, iy, p) {
+  ix = ((ix % p) + p) % p; iy = ((iy % p) + p) % p;
+  var n = Math.sin(ix * 41.17 + iy * 89.31 + p * 12.37) * 43758.5453;
+  return n - Math.floor(n);
+}
+function v3910Vn(x, y, p) {
+  var xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  var u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  var a = v3910Hash(xi, yi, p), b = v3910Hash(xi + 1, yi, p);
+  var c = v3910Hash(xi, yi + 1, p), d = v3910Hash(xi + 1, yi + 1, p);
+  return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+}
+function v3910Tile(u, v, cells, oct) {
+  var sum = 0, amp = 0.5, norm = 0, c = cells;
+  for (var o = 0; o < oct; o++) { sum += v3910Vn(u * c, v * c, c) * amp; norm += amp; amp *= 0.5; c *= 2; }
+  return sum / norm;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   🥾 흙길 마스크 — 캠프 주변 140m 를 캔버스에 그린다
+   R: 길   G: 이끼 얼룩   B: 큰 명암 얼룩
+   =============================================================== */
+var V3910_MASK = { S: 768, x0: -70, z0: 18, W: 140, tex: null };
+
+function v3910MaskAt(x, z) {
+  var M = V3910_MASK, d = V3910.maskData;
+  if (!d) return 0;
+  var fx = (x - M.x0) / M.W * M.S, fy = (z - M.z0) / M.W * M.S;
+  if (fx < 1 || fy < 1 || fx >= M.S - 2 || fy >= M.S - 2) return 0;
+  var ix = fx | 0, iy = fy | 0, tx = fx - ix, ty = fy - iy, S = M.S;
+  function g(a, b) { return d[((b * S) + a) * 4] / 255; }
+  var v0 = g(ix, iy) * (1 - tx) + g(ix + 1, iy) * tx;
+  var v1 = g(ix, iy + 1) * (1 - tx) + g(ix + 1, iy + 1) * tx;
+  return v0 * (1 - ty) + v1 * ty;
+}
+
+function v3910MaskBuild() {
+  var M = V3910_MASK, S = M.S, W = M.W;
+  var cv = document.createElement('canvas'); cv.width = cv.height = S;
+  var ctx = cv.getContext('2d');
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, S, S);
+  function px(x) { return (x - M.x0) / W * S; }
+  function pz(z) { return (z - M.z0) / W * S; }
+  function stroke(pts, wm) {
+    var P = [], i;
+    for (i = 0; i < pts.length; i++) P.push([px(pts[i][0]), pz(pts[i][1])]);
+    function trace() {
+      ctx.beginPath(); ctx.moveTo(P[0][0], P[0][1]);
+      for (var k = 1; k < P.length - 1; k++) {
+        ctx.quadraticCurveTo(P[k][0], P[k][1], (P[k][0] + P[k + 1][0]) * 0.5, (P[k][1] + P[k + 1][1]) * 0.5);
+      }
+      var l = P[P.length - 1]; ctx.lineTo(l[0], l[1]);
+    }
+    var w = wm / W * S;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    var passes = [[1.30, 0.18], [1.10, 0.40], [0.92, 0.75], [0.74, 1.0]];
+    for (var p = 0; p < passes.length; p++) {
+      ctx.strokeStyle = 'rgba(255,255,255,' + passes[p][1] + ')';
+      ctx.lineWidth = w * passes[p][0];
+      trace(); ctx.stroke();
+    }
+  }
+  /* ── 길망: 캠프 뒤로 가로지르는 큰 길 + 남쪽 오솔길 ── */
+  stroke([[-52, 90], [-40, 87], [-28, 86], [-16, 85], [-6, 84], [4, 82], [14, 80], [26, 77], [38, 72], [48, 66]], 1.55);
+  stroke([[0, 83], [2, 92], [3, 101], [4, 110], [5, 120], [5, 130]], 0.95);
+  stroke([[-16, 85], [-18, 75], [-18, 65], [-16, 55], [-13, 45]], 1.00);
+  stroke([[14, 80], [16, 71], [17, 61], [17, 51]], 0.85);
+  stroke([[-6, 84], [-8, 74], [-7, 64]], 0.70);
+  /* 모닥불·캠프 터 — 밟혀 흙이 드러난 넓은 자리 */
+  var gx = px(-1), gz = pz(86.5);
+  var g = ctx.createRadialGradient(gx, gz, 1, gx, gz, 2.1 / W * S);
+  g.addColorStop(0, 'rgba(255,255,255,0.30)');
+  g.addColorStop(0.55, 'rgba(255,255,255,0.16)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(gx, gz, 2.1 / W * S, 0, TAU); ctx.fill();
+  var img = ctx.getImageData(0, 0, S, S);
+  /* 이끼·큰 명암 얼룩 — 저해상 노이즈를 선형 보간해 채운다 */
+  var G = 64, moss = new Float32Array(G * G), macro = new Float32Array(G * G);
+  for (var iz = 0; iz < G; iz++) for (var ix = 0; ix < G; ix++) {
+    moss[iz * G + ix] = v3910Tile(ix / G, iz / G, 3, 3);
+    macro[iz * G + ix] = v3910Tile(ix / G + 0.37, iz / G + 0.11, 5, 3);
+  }
+  function sampleGrid(arr, u, v) {
+    var fx = u * (G - 1), fy = v * (G - 1);
+    var i0 = Math.floor(fx), j0 = Math.floor(fy);
+    var tx = fx - i0, ty = fy - j0;
+    var i1 = Math.min(G - 1, i0 + 1), j1 = Math.min(G - 1, j0 + 1);
+    var a = arr[j0 * G + i0] * (1 - tx) + arr[j0 * G + i1] * tx;
+    var b = arr[j1 * G + i0] * (1 - tx) + arr[j1 * G + i1] * tx;
+    return a * (1 - ty) + b * ty;
+  }
+  var out = new Uint8Array(S * S * 4);
+  for (var y = 0; y < S; y++) {
+    var vv = y / S;
+    for (var x2 = 0; x2 < S; x2++) {
+      var i4 = (y * S + x2) * 4;
+      var pv = img.data[i4];
+      var mo = sampleGrid(moss, x2 / S, vv);
+      var ma = sampleGrid(macro, x2 / S, vv);
+      out[i4] = pv;
+      out[i4 + 1] = clamp((mo - 0.52) * 420, 0, 255) | 0;
+      out[i4 + 2] = clamp((ma - 0.18) * 330, 0, 255) | 0;
+      out[i4 + 3] = 255;
+    }
+  }
+  V3910.maskData = out;
+  var tex = new THREE.DataTexture(out, S, S, THREE.RGBAFormat);
+  tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter;
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  V3910_MASK.tex = tex;
+  V3910.mask = tex;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   🌿 바닥 셰이더 — 3겹 텍스처 + 흙길 + 이끼 + 큰 얼룩
+   =============================================================== */
+function v3910GroundInstall() {
+  if (V3910.groundOn) return true;
+  if (!terrain || !terrain.material) return false;
+  if (typeof VEG2 === 'undefined' || !VEG2.on || !VEG2.tex) return false;
+  var tA = VEG2.tex.ground_grass, tB = VEG2.tex.ground_sand, tC = VEG2.tex.ground_snow;
+  if (!tA || !tB) return false;
+  if (!V3910.mask) v3910MaskBuild();
+  tA.wrapS = tA.wrapT = THREE.RepeatWrapping;
+  tA.repeat.set(88, 88);
+  tA.anisotropy = 8;
+  var mat = terrain.material;
+  mat.map = tA;
+  mat.bumpMap = null;
+  var uni = {
+    uTexSand: { value: tB },
+    uTexSnow: { value: tC || tB },
+    uTexDirt: { value: tB },
+    uMask: { value: V3910.mask },
+    uMaskX0: { value: V3910_MASK.x0 },
+    uMaskZ0: { value: V3910_MASK.z0 },
+    uMaskW: { value: V3910_MASK.W },
+    uPathOn: { value: 1 }
+  };
+  mat.onBeforeCompile = function (shader) {
+    shader.uniforms.uTexSand = uni.uTexSand;
+    shader.uniforms.uTexSnow = uni.uTexSnow;
+    shader.uniforms.uTexDirt = uni.uTexDirt;
+    shader.uniforms.uMask = uni.uMask;
+    shader.uniforms.uMaskX0 = uni.uMaskX0;
+    shader.uniforms.uMaskZ0 = uni.uMaskZ0;
+    shader.uniforms.uMaskW = uni.uMaskW;
+    shader.uniforms.uPathOn = uni.uPathOn;
+    V3910.groundUni = shader.uniforms;
+    shader.vertexShader =
+      'attribute vec3 aMx;\nvarying vec3 vMx;\nvarying vec3 vWP;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n  vMx = aMx;\n  vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+      );
+    shader.fragmentShader =
+      'uniform sampler2D uTexSand;\nuniform sampler2D uTexSnow;\nuniform sampler2D uTexDirt;\n' +
+      'uniform sampler2D uMask;\nuniform float uMaskX0;\nuniform float uMaskZ0;\nuniform float uMaskW;\nuniform float uPathOn;\n' +
+      'varying vec3 vMx;\nvarying vec3 vWP;\n' +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        [
+          'vec3 wmx = normalize(vMx + vec3(0.0001));',
+          'vec4 cA  = texture2D( map, vUv );',
+          'vec4 cD  = texture2D( map, vUv * 3.7 + vec2(0.21, 0.53) );',
+          'vec4 cB  = texture2D( uTexSand, vUv * 1.37 + vec2(0.17, 0.61) );',
+          'vec4 cC  = texture2D( uTexSnow, vUv * 1.13 + vec2(0.53, 0.11) );',
+          /* 두 스케일을 곱해 잔디 결에 대비를 준다 (단조로운 단색 방지) */
+          'float _det = (cD.r + cD.g + cD.b) * 0.3333;' + '\n' + 'vec4 texelColor = vec4(cA.rgb * (0.80 + 0.34 * smoothstep(0.55, 1.0, _det)), cA.a) * wmx.x;',
+          'texelColor += cB * wmx.y;',
+          'texelColor += cC * wmx.z;',
+          'texelColor = mapTexelToLinear( texelColor );',
+          'diffuseColor *= texelColor;',
+          'float _gw = clamp(wmx.x - wmx.y * 1.2 - wmx.z * 1.2, 0.0, 1.0);',
+          /* ── 큰 얼룩·이끼: 초원을 몇 가지 초록으로 나눈다 ── */
+          'vec2 _muv = (vWP.xz - vec2(uMaskX0, uMaskZ0)) / uMaskW;',
+          'vec4 _mk = texture2D(uMask, _muv);',
+          'float _patch = _mk.b;',
+          'float _moss = _mk.g * _gw;',
+          'vec2 _wuv = vWP.xz;',
+          'float _n1 = texture2D(map, _wuv * 0.052 + vec2(0.13, 0.71)).g;',
+          'float _n2 = texture2D(map, _wuv * 0.19 + vec2(0.71, 0.23)).g;',
+          'vec3 _gm = mix(vec3(0.62, 0.76, 0.44), vec3(1.00, 1.02, 0.60), _patch);',
+          'diffuseColor.rgb *= mix(vec3(1.0), _gm, _gw);'
+          + 'diffuseColor.rgb *= mix(vec3(1.0), vec3(0.80, 0.84, 0.74), _gw);',
+          'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.70, 0.50), _moss * 0.55);'
+          + 'diffuseColor.rgb *= 0.94 + 0.11 * _n2;',
+          /* ── 흙길 ── */
+          'float _pv = _mk.r * uPathOn;',
+          'float _edge = (_n1 - 0.5) * 0.34 + (_n2 - 0.5) * 0.30;',
+          '_pv = smoothstep(0.48, 0.66, _pv + _edge) * _gw;',
+          'vec4 _s1 = texture2D(uTexDirt, _wuv * 0.29 + vec2(0.31, 0.07));',
+          'vec4 _s2 = texture2D(uTexDirt, _wuv * 1.55 + vec2(0.61, 0.43));',
+          'float _grain = _s1.r * 0.62 + _s2.g * 0.38;',
+          'vec3 _dirt = vec3(0.300, 0.222, 0.150) * (0.44 + 0.95 * _grain);',
+          '_dirt *= 0.78 + 0.44 * _patch;'
+          + 'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62,0.78,0.50), (1.0-_pv) * _moss * 0.30);',
+          'float _peb = smoothstep(0.70, 0.88, _s2.r) * smoothstep(0.55, 0.90, _s1.g);',
+          '_dirt += vec3(0.115, 0.108, 0.092) * _peb;',
+          'float _rim = smoothstep(0.10, 0.34, _pv) * (1.0 - smoothstep(0.34, 0.62, _pv));',
+          'diffuseColor.rgb *= 1.0 - _rim * 0.22;',
+          'diffuseColor.rgb = mix(diffuseColor.rgb, _dirt, _pv * 0.95);'
+        ].join('\n')
+      );
+  };
+  mat.needsUpdate = true;
+  V2_GROUND.on = true;
+  V2_GROUND.mat = mat;
+  GROUND_TEX = { map: tA, bump: null };
+  if (TERRAIN_GEO && VEG2.setWeights) VEG2.setWeights(TERRAIN_GEO);
+  V3910.groundOn = true;
+  return true;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   🌾 초원 풀 — 실사 풀포기 카드 (아틀라스 1장 · InstancedMesh)
+   =============================================================== */
+var V3910_GRASS_CELLS = [[0, 0, 256, 256], [256, 0, 256, 256], [0, 256, 256, 256], [256, 256, 256, 256]];
+
+/* 바람 — 큰 파도가 들판을 가로지르고, 포기마다 잔떨림이 겹친다 */
+function v3910Sway(mat) {
+  mat.onBeforeCompile = function (shader) {
+    shader.uniforms.uTime = GRASS.time;
+    shader.vertexShader = 'uniform float uTime;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\n' +
+      '  float _ph = instanceMatrix[3][0] * 0.21 + instanceMatrix[3][2] * 0.17;\n' +
+      '  float _gust = sin(uTime * 0.42 - instanceMatrix[3][0] * 0.10 - instanceMatrix[3][2] * 0.06) * 0.5 + 0.5;\n' +
+      '  float _sw = (sin(uTime * 1.45 + _ph) * 0.055 + sin(uTime * 2.70 + _ph * 1.7) * 0.022) * (0.45 + 1.05 * _gust);\n' +
+      '  float _hh = max(transformed.y, 0.0);\n' +
+      '  transformed.x += _sw * _hh * 1.35;\n' +
+      '  transformed.z += _sw * _hh * 0.78;'
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      '#include <normal_fragment_begin>\n  normal = normalize( vec3( 0.14 * vViewPosition.x, 1.0, 0.14 * vViewPosition.z ) );'
+    );
+  };
+  return mat;
+}
+
+/* 풀포기 지오메트리 — 카드 2장 교차 + 위에서 보는 수평 카드 1장 (정점 12개) */
+function v3910TuftGeo(cards, cells) {
+  var pos = [], nor = [], col = [], uv = [], idx = [];
+  for (var i = 0; i < cards; i++) {
+    var a = (i / cards) * Math.PI + (i * 0.31);
+    var dx = Math.cos(a), dz = Math.sin(a);
+    var r = v2rect(V3910_GRASS_CELLS[cells[i % cells.length]], 512, 512, 3);
+    var hw = 0.5, H = 1.0;
+    var rows = [0, 1.0];
+    var base = pos.length / 3;
+    for (var s2 = 0; s2 < rows.length; s2++) {
+      var t = rows[s2], y = H * t;
+      var shade = 0.74 + 0.30 * t;
+      var nx = -dz * 0.18, ny = 1.0, nz = dx * 0.18;
+      var nl = Math.sqrt(nx * nx + ny * ny + nz * nz);
+      var wv = hw * (s2 === 1 ? 0.92 : 1.0);
+      pos.push(-dx * wv, y, -dz * wv); pos.push(dx * wv, y, dz * wv);
+      for (var q = 0; q < 2; q++) { nor.push(nx / nl, ny / nl, nz / nl); col.push(shade, shade, shade); }
+      uv.push(r.u0, r.v0 + (r.v1 - r.v0) * t);
+      uv.push(r.u1, r.v0 + (r.v1 - r.v0) * t);
+    }
+    idx.push(base, base + 1, base + 3, base, base + 3, base + 2);
+  }
+  /* 위에서 내려다볼 때 빈 땅이 보이지 않도록 — 수평 카드 한 장 */
+  var rh = v2rect(V3910_GRASS_CELLS[cells[0]], 512, 512, 3);
+  var hy = 0.24, hs = 0.62, ha = Math.random() * TAU;
+  var hc = Math.cos(ha), hs2 = Math.sin(ha);
+  var hbase = pos.length / 3;
+  var corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  for (var hi = 0; hi < 4; hi++) {
+    var qx = corners[hi][0] * hs * hc - corners[hi][1] * hs * hs2;
+    var qz = corners[hi][0] * hs * hs2 + corners[hi][1] * hs * hc;
+    pos.push(qx, hy, qz);
+    nor.push(0, 1, 0);
+    col.push(0.90, 0.90, 0.90);
+    uv.push(corners[hi][0] < 0 ? rh.u0 : rh.u1, corners[hi][1] < 0 ? rh.v0 : rh.v1);
+  }
+  idx.push(hbase, hbase + 1, hbase + 2, hbase, hbase + 2, hbase + 3);
+
+  var g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeBoundingSphere();
+  return g;
+}
+
+/* 잔디 아틀라스 — 실사 풀포기 사진을 칸별로 크롭·보정해 1:1 카드용으로 */
+function v3910GrassAtlasFromPhoto(img) {
+  var S = 512, C = 256;
+  var cv = document.createElement('canvas'); cv.width = cv.height = S;
+  var c = cv.getContext('2d');
+  var cells = [[0, 0], [384, 0], [0, 192], [384, 192]];
+  for (var i = 0; i < 4; i++) {
+    var sx = cells[i][0] + 34, sy = cells[i][1] + 5;
+    c.drawImage(img, sx, sy, 316, 172, (i % 2) * C, ((i / 2) | 0) * C, C, C);
+  }
+  /* 색 보정 — 살짝 밝고 노란기 있게, 가장자리 검은테는 풀어 준다 */
+  var d = c.getImageData(0, 0, S, S), a = d.data;
+  for (var k = 0; k < a.length; k += 4) {
+    var al = a[k + 3];
+    if (!al) continue;
+    var f = 1.0;
+    if (al < 220) f = 1.0 + (1.0 - al / 255) * 0.55;   /* 반투명 경계의 검은 테 완화 */
+    a[k] = Math.min(255, a[k] * 0.96 * f);
+    a[k + 1] = Math.min(255, a[k + 1] * 1.00 * f);
+    a[k + 2] = Math.min(255, a[k + 2] * 0.86 * f);
+  }
+  c.putImageData(d, 0, 0);
+  var t = new THREE.CanvasTexture(cv);
+  t.anisotropy = 4;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  return t;
+}
+
+/* 잔디 아틀라스 — 사진 대신 캔버스로 그린 날카로운 잎 (아래 검은 뿌리 판 제거) */
+function v3910GrassAtlas() {
+  var C = 256, S = 512, cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  var c = cv.getContext('2d');
+  var seed = 90210;
+  function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+  function mixCol(a, b, t) {
+    return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * t) + ',' +
+      Math.round(a[1] + (b[1] - a[1]) * t) + ',' + Math.round(a[2] + (b[2] - a[2]) * t) + ')';
+  }
+  var ROOT = [46, 72, 26], MID = [104, 148, 48], TIP = [186, 214, 96], DRY = [196, 196, 106];
+  function blade(ox, oy, ang, len, wid, lean, tint, dry) {
+    var steps = 7, pts = [], i;
+    for (i = 0; i <= steps; i++) {
+      var t = i / steps;
+      var x = ox + Math.sin(ang) * len * t + lean * t * t * len * 0.42 + Math.sin(t * 2.2) * len * 0.02;
+      var y = oy - Math.cos(ang) * len * t + t * t * t * len * 0.05;
+      pts.push([x, y, wid * (1 - Math.pow(t, 0.85) * 0.95)]);
+    }
+    var left = [], right = [];
+    for (i = 0; i < pts.length; i++) {
+      var p0 = pts[Math.min(pts.length - 1, i + 1)], p1 = pts[Math.max(0, i - 1)];
+      var dx = p0[0] - p1[0], dy = p0[1] - p1[1];
+      var l = Math.sqrt(dx * dx + dy * dy) || 1;
+      var nx = -dy / l, ny = dx / l;
+      left.push([pts[i][0] + nx * pts[i][2], pts[i][1] + ny * pts[i][2]]);
+      right.push([pts[i][0] - nx * pts[i][2], pts[i][1] - ny * pts[i][2]]);
+    }
+    var g = c.createLinearGradient(ox, oy, ox + lean * len * 0.4, oy - len);
+    if (dry) {
+      g.addColorStop(0, mixCol(ROOT, MID, 0.4));
+      g.addColorStop(0.5, mixCol(DRY, TIP, 0.25));
+      g.addColorStop(1, mixCol(TIP, [236, 236, 176], 0.5));
+    } else {
+      g.addColorStop(0, mixCol(ROOT, MID, 0.30 + tint * 0.30));
+      g.addColorStop(0.42, mixCol(MID, TIP, 0.10 + tint * 0.34));
+      g.addColorStop(1, mixCol(TIP, [206, 224, 126], tint * 0.40));
+    }
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(left[0][0], left[0][1]);
+    for (i = 1; i < left.length; i++) c.lineTo(left[i][0], left[i][1]);
+    for (i = right.length - 1; i >= 0; i--) c.lineTo(right[i][0], right[i][1]);
+    c.closePath();
+    c.fill();
+  }
+  function tuft(cell, count, hMin, hMax, spread, wid) {
+    var ox = (cell % 2) * C, oy = ((cell / 2) | 0) * C;
+    c.save();
+    c.beginPath(); c.rect(ox + 1, oy + 1, C - 2, C - 2); c.clip();
+    var bx = ox + C * 0.5, by = oy + C - 5;
+    /* 바탕 그늘잎 — 포기 안쪽이 깊어 보이게 */
+    for (var dk = 0; dk < Math.round(count * 0.5); dk++) {
+      c.globalAlpha = 0.55;
+      blade(bx + (rnd() - 0.5) * C * 0.20, by, (rnd() - 0.5) * spread * 1.15,
+        (hMin + rnd() * (hMax - hMin)) * C * 0.92, wid * (1.2 + rnd() * 1.1),
+        (rnd() - 0.5) * 0.7, 0.0, false);
+    }
+    for (var k = 0; k < count; k++) {
+      var ang = (rnd() - 0.5) * spread * 0.85;
+      var len = (hMin + rnd() * (hMax - hMin)) * C;
+      var lean = (rnd() - 0.5) * 1.05;
+      var tint = rnd();
+      var wide = rnd() < 0.42;
+      var w = wid * (wide ? (1.35 + rnd() * 1.05) : (0.65 + rnd() * 0.55));
+      var sx = bx + (rnd() - 0.5) * C * 0.30;
+      c.globalAlpha = 0.88 + rnd() * 0.12;
+      blade(sx, by - rnd() * C * 0.05, ang, len, w, lean, tint, rnd() < 0.10);
+    }
+    for (var j = 0; j < Math.round(count * 0.4); j++) {
+      var ang2 = (rnd() - 0.5) * spread * 1.5;
+      c.globalAlpha = 1;
+      blade(bx + (rnd() - 0.5) * C * 0.18, by, ang2, (hMin + rnd() * (hMax - hMin)) * C * 0.62,
+        wid * (0.9 + rnd() * 1.4), (rnd() - 0.5) * 2.4, rnd(), false);
+    }
+    if (cell === 1 || cell === 3) {
+      for (var hI = 0; hI < 3; hI++) {
+        var hx = bx + (rnd() - 0.5) * C * 0.22, hy = by - (0.62 + rnd() * 0.26) * C;
+        c.strokeStyle = 'rgba(176,188,112,0.85)'; c.lineWidth = 1.2;
+        c.beginPath(); c.moveTo(hx, hy + C * 0.16); c.lineTo(hx + (rnd() - 0.5) * 7, hy); c.stroke();
+        for (var sI = 0; sI < 4; sI++) {
+          c.fillStyle = 'rgba(214,220,150,' + (0.45 + rnd() * 0.35).toFixed(2) + ')';
+          c.beginPath(); c.ellipse(hx + (rnd() - 0.5) * 6, hy - sI * 8 + C * 0.16, 1.9, 4.0, (rnd() - 0.5), 0, TAU); c.fill();
+        }
+      }
+    }
+    c.restore();
+  }
+  tuft(0, 48, 0.32, 0.96, 0.46, 4.6);
+  tuft(1, 40, 0.44, 0.99, 0.38, 4.2);
+  tuft(2, 62, 0.22, 0.74, 0.55, 4.8);
+  tuft(3, 54, 0.28, 0.92, 0.52, 5.2);
+  var t = new THREE.CanvasTexture(cv);
+  t.anisotropy = 4;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  return t;
+}
+
+var V3910_GRASS_MAT = null;
+function v3910GrassMat() {
+  if (V3910_GRASS_MAT) return V3910_GRASS_MAT;
+  V3910_GRASS_MAT = v3910Sway(new THREE.MeshLambertMaterial({
+    color: 0xffffff, vertexColors: true, map: V3910.grassTex,
+    alphaTest: 0.32, side: THREE.DoubleSide
+  }));
+  return V3910_GRASS_MAT;
+}
+
+/* 캠프를 중심으로 한 초원 배치 — 길·물·모래를 피하고 캠프 둘레에 몰아 심는다 */
+function v3910GrassBuild(isle) {
+  if (!V3910.grassTex) return null;
+  var low = !!(typeof LOWSPEC !== 'undefined' && LOWSPEC.on);
+  var cfg = V3910.cfg;
+  var total, zones, hMin = 1.16, hMax = 6.8;
+  var sp = (ISLE.spawn && ISLE.spawn[isle]) ? ISLE.spawn[isle] : null;
+  var sx = sp ? sp.x : (isle === 'home' ? 0 : SPAWN[0]);
+  var sz = sp ? sp.z : (isle === 'home' ? 88 : SPAWN[1]);
+  if (isle === 'jungle') {
+    total = low ? 14000 : cfg.grassJungle; hMax = 9.0;
+    zones = [[sx, sz, 60, 0.62], [sx, sz, 150, 0.38]];
+  } else if (isle === 'snow') {
+    return null;
+  } else if (isle === 'tundra') {
+    total = low ? 5000 : cfg.grassTundra; hMax = 10.0;
+    zones = [[sx, sz, 55, 0.7], [sx, sz, 150, 0.3]];
+  } else {
+    total = low ? cfg.grassLow : cfg.grassHome;
+    zones = [[sx, sz, 46, 0.56], [0, 0, 48, 0.18], [sx - 6, sz - 46, 34, 0.09], [sx, sz, 150, 0.17]];
+  }
+  var geo = v3910TuftGeo(low ? 1 : 2, low ? [0] : [0, 2, 3, 1]);
+  var mat = v3910GrassMat();
+  var inst = new THREE.InstancedMesh(geo, mat, total);
+  inst.castShadow = false;
+  inst.receiveShadow = !low;
+  inst.frustumCulled = false;
+  var dummy = new THREE.Object3D(), color = new THREE.Color();
+  var placed = 0, guard = 0, maxGuard = total * 24;
+  var isHome = (isle !== 'jungle' && isle !== 'snow' && isle !== 'tundra');
+  while (placed < total && guard < maxGuard) {
+    guard++;
+    var u = Math.random(), acc = 0, Z = zones[0];
+    for (var zi = 0; zi < zones.length; zi++) { acc += zones[zi][3]; if (u <= acc) { Z = zones[zi]; break; } }
+    var ang = Math.random() * TAU, rad = Math.sqrt(Math.random()) * Z[2];
+    var x = Z[0] + Math.cos(ang) * rad, z = Z[1] + Math.sin(ang) * rad;
+    var h = terrainH(x, z);
+    if (h < hMin || h > hMax) continue;
+    if (dryOrSnow(x, z, 0.30)) continue;
+    if (nearRiver(x, z, 2.0)) continue;
+    var pv = isHome ? v3910MaskAt(x, z) : 0;
+    if (pv > 0.55 + (Math.random() - 0.5) * 0.18) continue;
+    var nearPath = pv > 0.14;
+    var sw = 0.60 + Math.random() * 0.38;
+    var sh = 0.48 + Math.random() * 0.26;
+    if (isle === 'jungle') sh *= 1.28;
+    if (nearPath) sh *= (1 - Math.min(0.62, pv * 1.15));
+    dummy.position.set(x, h - 0.03, z);
+    dummy.rotation.set((Math.random() - 0.5) * 0.10, Math.random() * TAU, (Math.random() - 0.5) * 0.10);
+    dummy.scale.set(sw, sh, sw);
+    dummy.updateMatrix();
+    inst.setMatrixAt(placed, dummy.matrix);
+    if (isle === 'tundra') color.setHSL(0.115 + Math.random() * 0.035, 0.22 + Math.random() * 0.18, 0.54 + Math.random() * 0.16);
+    else if (isle === 'jungle') color.setHSL(0.255 + Math.random() * 0.035, 0.34 + Math.random() * 0.22, 0.46 + Math.random() * 0.16);
+    else color.setHSL(0.205 + Math.random() * 0.045, 0.22 + Math.random() * 0.18, 0.70 + Math.random() * 0.16);
+    inst.setColorAt(placed, color);
+    placed++;
+  }
+  inst.count = placed;
+  inst.instanceMatrix.needsUpdate = true;
+  if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+  v3910WorldAdd(inst);
+  V3910.grass[isle] = inst;
+  V3910.stats.grass = placed;
+  return inst;
+}
+
+/* 기존 v3.9.9 잔디 메시를 걷어낸다 */
+function v3910DropOldGrass() {
+  var i, list = [];
+  if (GRASS.card) for (i = 0; i < GRASS.card.length; i++) list.push(GRASS.card[i]);
+  if (GRASS.mesh) list.push(GRASS.mesh);
+  for (i = 0; i < list.length; i++) {
+    var m = list[i];
+    if (m && m.parent) m.parent.remove(m);
+  }
+  GRASS.card = null; GRASS.mesh = null;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   🌼 들꽃 — 하얀 데이지 · 노란 들꽃 · 보라 야생화
+   =============================================================== */
+function v3910FlowerAtlas() {
+  var S = 512, C = 256;
+  var cv = document.createElement('canvas'); cv.width = cv.height = S;
+  var c = cv.getContext('2d');
+  c.clearRect(0, 0, S, S);
+
+  function cellXY(i) { return { x: (i % 2) * C, y: ((i / 2) | 0) * C }; }
+
+  function stem(ox, oy, x0, y0, x1, y1, w, col) {
+    c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(ox + x0, oy + y0);
+    c.quadraticCurveTo(ox + (x0 + x1) * 0.5 - 6, oy + (y0 + y1) * 0.55, ox + x1, oy + y1);
+    c.stroke();
+  }
+  function leaf(ox, oy, x, y, len, wid, ang, col, col2) {
+    c.save(); c.translate(ox + x, oy + y); c.rotate(ang);
+    var g = c.createLinearGradient(0, 0, len, 0);
+    g.addColorStop(0, col); g.addColorStop(1, col2);
+    c.fillStyle = g;
+    c.beginPath(); c.ellipse(len * 0.5, 0, len * 0.5, wid, 0, 0, TAU); c.fill();
+    c.restore();
+  }
+  function petalHead(ox, oy, cx, cy, R, n, petal, petalEdge, center, centerDark, round) {
+    /* 꽃잎 */
+    for (var i = 0; i < n; i++) {
+      var a = (i / n) * TAU + 0.2;
+      c.save(); c.translate(ox + cx, oy + cy); c.rotate(a);
+      var g = c.createRadialGradient(R * 0.22, 0, 1, R * 0.22, 0, R);
+      g.addColorStop(0, petal); g.addColorStop(0.72, petal); g.addColorStop(1, petalEdge);
+      c.fillStyle = g;
+      c.beginPath();
+      c.ellipse(R * (round === false ? 0.72 : 0.60), 0, R * 0.62, R * (round === false ? 0.17 : 0.30), 0, 0, TAU);
+      c.fill();
+      c.restore();
+    }
+    /* 꽃 중심 */
+    var cg = c.createRadialGradient(ox + cx - R * 0.10, oy + cy - R * 0.10, 1, ox + cx, oy + cy, R * 0.40);
+    cg.addColorStop(0, center); cg.addColorStop(0.72, center); cg.addColorStop(1, centerDark);
+    c.fillStyle = cg;
+    c.beginPath(); c.arc(ox + cx, oy + cy, R * 0.40, 0, TAU); c.fill();
+    /* 중심 알갱이 */
+    for (var k = 0; k < 26; k++) {
+      var rr = R * 0.34 * Math.sqrt(Math.random()), aa = Math.random() * TAU;
+      c.fillStyle = 'rgba(' + (150 + Math.random() * 40 | 0) + ',' + (110 + Math.random() * 30 | 0) + ',40,0.35)';
+      c.beginPath(); c.arc(ox + cx + Math.cos(aa) * rr, oy + cy + Math.sin(aa) * rr, R * 0.05, 0, TAU); c.fill();
+    }
+  }
+  function softShadow(ox, oy, cx, cy, R) {
+    var g = c.createRadialGradient(ox + cx, oy + cy + R * 0.45, 2, ox + cx, oy + cy + R * 0.45, R * 0.8);
+    g.addColorStop(0, 'rgba(40,55,20,0.20)'); g.addColorStop(1, 'rgba(40,55,20,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(ox + cx, oy + cy + R * 0.45, R * 0.8, 0, TAU); c.fill();
+  }
+
+  /* 0 ─ 하얀 데이지 */
+  (function () {
+    var o = cellXY(0);
+    stem(o.x, o.y, 128, 236, 126, 92, 5.5, '#5c8a44');
+    leaf(o.x, o.y, 124, 190, 74, 15, -0.55, '#6f9d4c', '#87b45c');
+    leaf(o.x, o.y, 130, 154, 62, 13, 2.55, '#5f8d45', '#7aa855');
+    softShadow(o.x, o.y, 128, 84, 52);
+    petalHead(o.x, o.y, 128, 84, 58, 13, '#fffdf3', '#e6e3cf', '#f5c93f', '#d8a92c');
+    /* 작은 곁꽃 2송이 */
+    softShadow(o.x, o.y, 196, 40, 22);
+    petalHead(o.x, o.y, 196, 40, 24, 11, '#fffdf6', '#e9e6d6', '#f2c63a', '#d3a52a');
+    softShadow(o.x, o.y, 62, 54, 17);
+    petalHead(o.x, o.y, 62, 54, 19, 10, '#fffef8', '#eae7d8', '#f2c63a', '#d3a52a');
+  })();
+
+  /* 1 ─ 노란 들꽃(미나리아재비) */
+  (function () {
+    var o = cellXY(1);
+    stem(o.x, o.y, 120, 240, 128, 110, 5, '#59873f');
+    leaf(o.x, o.y, 124, 196, 64, 14, 2.65, '#6a9749', '#86b25a');
+    leaf(o.x, o.y, 122, 164, 52, 11, -0.5, '#5f8c43', '#7ba651');
+    softShadow(o.x, o.y, 128, 96, 46);
+    petalHead(o.x, o.y, 128, 96, 50, 5, '#ffd93f', '#e8b81e', '#f3a52c', '#d98c16');
+    softShadow(o.x, o.y, 196, 52, 20);
+    petalHead(o.x, o.y, 196, 52, 22, 5, '#ffdc4c', '#eabd22', '#f3a52c', '#d98c16');
+    softShadow(o.x, o.y, 60, 66, 16);
+    petalHead(o.x, o.y, 60, 66, 17, 5, '#ffd93f', '#e8b81e', '#f3a52c', '#d98c16');
+  })();
+
+  /* 2 ─ 보라 라벤더 이삭 */
+  (function () {
+    var o = cellXY(2);
+    stem(o.x, o.y, 118, 246, 122, 70, 4.2, '#4f7a3f');
+    stem(o.x, o.y, 146, 246, 150, 96, 3.4, '#557f42');
+    leaf(o.x, o.y, 116, 206, 58, 10, 2.7, '#5b8a46', '#77a457');
+    leaf(o.x, o.y, 150, 214, 52, 9, -0.7, '#557f41', '#6f9c50');
+    /* 이삭 — 작은 보라 꽃송이 더미 */
+    function spike(cx, y0, y1, w, hue) {
+      for (var i = 0; i < 26; i++) {
+        var t = i / 25;
+        var y = y1 + (y0 - y1) * t;
+        var xx = cx + Math.sin(t * 9.4) * 4.0;
+        var rr = w * (0.75 + 0.45 * Math.sin(t * Math.PI));
+        c.fillStyle = hue;
+        c.beginPath(); c.ellipse(o.x + xx, o.y + y, rr * 0.62, rr * 0.5, Math.random() * 3, 0, TAU); c.fill();
+        c.fillStyle = 'rgba(226,214,255,0.55)';
+        c.beginPath(); c.ellipse(o.x + xx - rr * 0.15, o.y + y - rr * 0.2, rr * 0.24, rr * 0.20, 0, 0, TAU); c.fill();
+      }
+    }
+    spike(120, 78, 152, 13, '#8b6fd0');
+    spike(150, 104, 168, 10, '#9b81dd');
+    softShadow(o.x, o.y, 134, 110, 52);
+  })();
+
+  /* 3 ─ 보라 오각 야생화(보랏빛 제비꽃) */
+  (function () {
+    var o = cellXY(3);
+    stem(o.x, o.y, 128, 242, 124, 118, 4.6, '#4d7a3e');
+    leaf(o.x, o.y, 126, 200, 60, 13, -0.62, '#5d8a45', '#79a555');
+    softShadow(o.x, o.y, 128, 104, 42);
+    petalHead(o.x, o.y, 128, 104, 46, 5, '#a789e6', '#7d5fc0', '#f3e6a2', '#d9c777');
+    softShadow(o.x, o.y, 190, 60, 18);
+    petalHead(o.x, o.y, 190, 60, 20, 5, '#b39ae9', '#8567c8', '#f3e6a2', '#d9c777');
+    softShadow(o.x, o.y, 66, 74, 15);
+    petalHead(o.x, o.y, 66, 74, 17, 5, '#a789e6', '#7d5fc0', '#f3e6a2', '#d9c777');
+  })();
+
+  var t = new THREE.CanvasTexture(cv);
+  t.anisotropy = 4;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  return t;
+}
+
+var V3910_FLOWER_CELLS = [[0, 0, 256, 256], [256, 0, 256, 256], [0, 256, 256, 256], [256, 256, 256, 256]];
+function v3910FlowerGeo(cellIdx) {
+  var r = v2rect(V3910_FLOWER_CELLS[cellIdx], 512, 512, 3);
+  var pos = [], nor = [], col = [], uv = [], idx = [];
+  for (var i = 0; i < 2; i++) {
+    var a = i * Math.PI * 0.5 + 0.35;
+    var dx = Math.cos(a), dz = Math.sin(a);
+    var hw = 0.5, H = 1.0;
+    var base = pos.length / 3;
+    var rows = [[0, 0.55], [0.55, 0.86], [1.0, 1.0]];
+    for (var s = 0; s < rows.length; s++) {
+      var t = rows[s][0], sh = rows[s][1], y = H * t;
+      var nx = -dz * 0.2, ny = 1, nz = dx * 0.2;
+      var nl = Math.sqrt(nx * nx + ny * ny + nz * nz);
+      pos.push(-dx * hw, y, -dz * hw); pos.push(dx * hw, y, dz * hw);
+      for (var q = 0; q < 2; q++) { nor.push(nx / nl, ny / nl, nz / nl); col.push(sh, sh, sh); }
+      uv.push(r.u0, r.v0 + (r.v1 - r.v0) * t);
+      uv.push(r.u1, r.v0 + (r.v1 - r.v0) * t);
+    }
+    for (var b = 0; b < rows.length - 1; b++) {
+      var i0 = base + b * 2;
+      idx.push(i0, i0 + 1, i0 + 3, i0, i0 + 3, i0 + 2);
+    }
+  }
+  var g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeBoundingSphere();
+  return g;
+}
+
+function v3910FlowerBuild(isle) {
+  if (!V3910.flowerTex) return;
+  if (isle === 'snow') return;
+  var low = !!(typeof LOWSPEC !== 'undefined' && LOWSPEC.on);
+  var cfg = V3910.cfg;
+  var mul = low ? 0.55 : 1;
+  if (isle === 'jungle') mul *= 0.7;
+  if (isle === 'tundra') mul *= 0.35;
+  var species = [0, 1, 2, 3];
+  var counts = [cfg.daisy * mul, cfg.yellow * mul, cfg.purple * mul, cfg.violet * mul];
+  var mat = new THREE.MeshLambertMaterial({
+    color: 0xffffff, vertexColors: true, map: V3910.flowerTex,
+    alphaTest: 0.30, side: THREE.DoubleSide
+  });
+  var swayMat = v3910Sway(mat);
+  /* 군락 중심 — 풀밭 위에 무리지어 피는 자리 */
+  var cl = [], i;
+  var spw = (ISLE.spawn && ISLE.spawn[isle]) ? ISLE.spawn[isle] : null;
+  var cx0 = spw ? spw.x : (isle === 'home' ? 0 : SPAWN[0]);
+  var cz0 = spw ? spw.z : (isle === 'home' ? 88 : SPAWN[1]);
+  for (i = 0; i < 150; i++) {
+    var a = Math.random() * TAU, r = Math.sqrt(Math.random()) * (isle === 'jungle' ? 90 : 56);
+    cl.push([cx0 + Math.cos(a) * r, cz0 + Math.sin(a) * r, Math.random() * TAU, 0.6 + Math.random() * 1.5]);
+  }
+  for (i = 0; i < 70; i++) {
+    var a2 = Math.random() * TAU, r2 = 55 + Math.sqrt(Math.random()) * 90;
+    cl.push([Math.cos(a2) * r2, Math.sin(a2) * r2, Math.random() * TAU, 0.5 + Math.random() * 1.0]);
+  }
+  var hMax = (isle === 'jungle') ? 9.0 : 6.8;
+  for (var sp = 0; sp < species.length; sp++) {
+    var need = Math.round(counts[sp]);
+    if (need <= 0) continue;
+    var geo = v3910FlowerGeo(species[sp]);
+    var inst = new THREE.InstancedMesh(geo, swayMat, need);
+    inst.castShadow = false; inst.receiveShadow = false;
+    inst.frustumCulled = false;
+    var dummy = new THREE.Object3D(), color = new THREE.Color();
+    var placed = 0, guard = 0;
+    while (placed < need && guard < need * 30) {
+      guard++;
+      var C0 = cl[(Math.random() * cl.length) | 0];
+      var aa = Math.random() * TAU, rr = Math.sqrt(Math.random()) * C0[3];
+      var x = C0[0] + Math.cos(aa) * rr, z = C0[1] + Math.sin(aa) * rr;
+      var h = terrainH(x, z);
+      if (h < 1.20 || h > hMax) continue;
+      if (dryOrSnow(x, z, 0.26)) continue;
+      if (nearRiver(x, z, 2.2)) continue;
+      if (isle === 'home' && v3910MaskAt(x, z) > 0.52) continue;
+      dummy.position.set(x, h - 0.02, z);
+      dummy.rotation.set((Math.random() - 0.5) * 0.14, Math.random() * TAU, (Math.random() - 0.5) * 0.14);
+      var s = 0.26 + Math.random() * 0.15;
+      dummy.scale.set(s * (0.9 + Math.random() * 0.3), s, s * (0.9 + Math.random() * 0.3));
+      dummy.updateMatrix();
+      inst.setMatrixAt(placed, dummy.matrix);
+      var l = 0.86 + Math.random() * 0.24;
+      color.setRGB(l, l, l * (0.97 + Math.random() * 0.06));
+      inst.setColorAt(placed, color);
+      placed++;
+    }
+    inst.count = placed;
+    inst.instanceMatrix.needsUpdate = true;
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+    v3910WorldAdd(inst);
+    V3910.flowers[isle + ':' + sp] = inst;
+    if (sp === 0) V3910.stats.daisy = placed;
+    else if (sp === 1) V3910.stats.yellow = placed;
+    else if (sp === 2) V3910.stats.purple = placed;
+    else V3910.stats.violet = placed;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   🔥 모닥불 연기 + 🌬 떠다니는 꽃가루
+   =============================================================== */
+var V3910_SMOKE_TEX = null;
+function v3910SmokeTex() {
+  if (V3910_SMOKE_TEX) return V3910_SMOKE_TEX;
+  var S = 128, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  var c = cv.getContext('2d');
+  var g = c.createRadialGradient(S * 0.5, S * 0.5, 2, S * 0.5, S * 0.5, S * 0.5);
+  g.addColorStop(0, 'rgba(250,246,238,0.92)');
+  g.addColorStop(0.35, 'rgba(238,233,224,0.62)');
+  g.addColorStop(0.70, 'rgba(224,220,212,0.24)');
+  g.addColorStop(1, 'rgba(212,210,204,0)');
+  c.fillStyle = g; c.fillRect(0, 0, S, S);
+  /* 뭉게구름 결 — 큰 방울 몇 개를 겹쳐 연기 덩어리처럼 */
+  for (var i = 0; i < 16; i++) {
+    var a = Math.random() * TAU, r = Math.random() * S * 0.30;
+    var rr = S * (0.10 + Math.random() * 0.16);
+    var x = S * 0.5 + Math.cos(a) * r, y = S * 0.5 + Math.sin(a) * r;
+    var g2 = c.createRadialGradient(x, y, 1, x, y, rr);
+    g2.addColorStop(0, 'rgba(252,250,244,0.30)'); g2.addColorStop(1, 'rgba(252,250,244,0)');
+    c.fillStyle = g2; c.beginPath(); c.arc(x, y, rr, 0, TAU); c.fill();
+  }
+  var t = new THREE.CanvasTexture(cv);
+  t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter;
+  V3910_SMOKE_TEX = t;
+  return t;
+}
+
+function v3910SmokeAttach(g, lit) {
+  var u = g.userData;
+  if (!u || u.type !== 'campfire' || u.v3910smoke) return;
+  u.v3910smoke = 1;
+  var tex = v3910SmokeTex();
+  var list = [];
+  for (var i = 0; i < 5; i++) {
+    var m = new THREE.SpriteMaterial({
+      map: tex, color: 0xf2efe6, transparent: true, opacity: 0.0,
+      depthWrite: false, fog: true
+    });
+    var sp = new THREE.Sprite(m);
+    sp.renderOrder = 2.5;
+    sp.userData.ph = i / 5 + Math.random() * 0.10;
+    sp.userData.drift = (Math.random() - 0.5) * 0.22;
+    sp.position.set((Math.random() - 0.5) * 0.16, 0.62, (Math.random() - 0.5) * 0.16);
+    g.add(sp);
+    list.push(sp);
+  }
+  u.v3910smokeList = list;
+  u.v3910smokeOn = lit !== false;
+  V3910.smoke.push({ g: g, list: list, t0: Math.random() * 10 });
+}
+
+function v3910SmokeTick(t, dt) {
+  for (var i = 0; i < V3910.smoke.length; i++) {
+    var S = V3910.smoke[i], u = S.g.userData;
+    if (!S.g.parent) { V3910.smoke.splice(i, 1); i--; continue; }
+    var on = (u.v3910smokeOn !== false) && u.lit !== false;
+    for (var k = 0; k < S.list.length; k++) {
+      var sp = S.list[k];
+      var f = ((S.t0 + t * 0.22 + sp.userData.ph) % 1);
+      sp.visible = !!on;
+      if (!on) continue;
+      sp.position.y = 0.58 + f * 1.75;
+      sp.position.x = Math.sin((S.t0 + t) * 0.7 + k) * 0.10 + f * sp.userData.drift * 2.2;
+      sp.position.z = Math.cos((S.t0 + t) * 0.55 + k * 1.7) * 0.09 + f * sp.userData.drift;
+      var sc = 0.30 + f * 0.95;
+      sp.scale.set(sc, sc * 1.12, 1);
+      sp.material.opacity = Math.sin(Math.min(1, f * 1.35) * Math.PI * 0.5) * (1 - f * f) * 0.34;
+    }
+  }
+}
+
+var V3910_POLLEN_TEX = null;
+function v3910PollenTex() {
+  if (V3910_POLLEN_TEX) return V3910_POLLEN_TEX;
+  var S = 64, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  var c = cv.getContext('2d');
+  var g = c.createRadialGradient(S / 2, S / 2, 1, S / 2, S / 2, S / 2);
+  g.addColorStop(0, 'rgba(255,255,248,0.95)');
+  g.addColorStop(0.35, 'rgba(255,253,235,0.55)');
+  g.addColorStop(1, 'rgba(255,250,225,0)');
+  c.fillStyle = g; c.fillRect(0, 0, S, S);
+  V3910_POLLEN_TEX = new THREE.CanvasTexture(cv);
+  return V3910_POLLEN_TEX;
+}
+
+function v3910PollenBuild() {
+  if (V3910.pollen) return;
+  var N = 70;
+  var pos = new Float32Array(N * 3), ph = new Float32Array(N);
+  for (var i = 0; i < N; i++) {
+    ph[i] = Math.random();
+    pos[i * 3] = (Math.random() - 0.5) * 22;
+    pos[i * 3 + 1] = 0.4 + Math.random() * 3.4;
+    pos[i * 3 + 2] = (Math.random() - 0.5) * 22;
+  }
+  var g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  var m = new THREE.PointsMaterial({
+    map: v3910PollenTex(), size: 0.11, sizeAttenuation: true,
+    transparent: true, opacity: 0.55, depthWrite: false,
+    blending: THREE.NormalBlending, color: 0xfffdf0
+  });
+  var pts = new THREE.Points(g, m);
+  pts.frustumCulled = false;
+  pts.renderOrder = 5;
+  scene.add(pts);
+  V3910.pollen = { pts: pts, ph: ph };
+}
+
+function v3910PollenTick(t) {
+  var P = V3910.pollen;
+  if (!P) return;
+  var arr = P.pts.geometry.attributes.position.array, N = P.ph.length;
+  var px = player.pos.x, pz = player.pos.z;
+  for (var i = 0; i < N; i++) {
+    var f = (P.ph[i] + t * 0.018) % 1;
+    var a = i * 2.399;
+    arr[i * 3] = px + Math.cos(a) * (1.4 + f * 9.0) + Math.sin(t * 0.6 + i) * 0.5;
+    arr[i * 3 + 1] = terrainH(px, pz) + 0.5 + ((i * 0.37 + t * 0.14) % 1) * 2.8;
+    arr[i * 3 + 2] = pz + Math.sin(a) * (1.4 + f * 9.0) + Math.cos(t * 0.5 + i * 1.3) * 0.5;
+  }
+  P.pts.geometry.attributes.position.needsUpdate = true;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   🎨 햇살 톤 — 낮 시간 팔레트를 따뜻하게 (뽀얀 지브리/원신 톤)
+   =============================================================== */
+function v3910WarmLight() {
+  try {
+    var keys = SKY_KEYS;
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      if (k.t >= 0.33 && k.t <= 0.70) {
+        k.sun = 0xfff3d4;
+        k.hs = 0xd8e6ef;
+        k.hg = 0x93804a;
+        k.ai = 0.13;
+        k.fog = 0xd6e4d8;
+      }
+    }
+    LOOK.exp = 1.10;
+    LOOK.sunMul = 1.30;
+    LOOK.hemiMul = 1.00;
+    LOOK.ambMul = 1.15;
+    LOOK.fogTint = 0xd8e2c4;
+    LOOK.fogTintAmt = 0.10;
+    if (typeof renderer !== 'undefined' && renderer) renderer.toneMappingExposure = LOOK.exp;
+    sun.color.setHex(0xffecc6);
+  } catch (e) { }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   🧵 조립 — 부팅 시 한 번, 섬이 바뀔 때마다
+   =============================================================== */
+function v3910WorldAdd(o) {
+  if (!ISLE_ROOT[ISLE.cur] && typeof isleRoot === 'function') isleRoot(ISLE.cur);
+  return worldAdd(o);
+}
+
+function v3910BuildIsle(isle) {
+  if (V3910.built[isle] === 'grass') return;
+  if (!V3910.grassTex) return;
+  var g = v3910GrassBuild(isle);
+  if (g) v3910FlowerBuild(isle);
+  V3910.built[isle] = g ? 'grass' : 'none';
+  if (isle === 'home') v3910PollenBuild();
+}
+
+/* v3.9.9 의 buildGrassField 를 새 초원으로 갈아 끼운다 */
+var _v3910BuildGrassField = buildGrassField;
+buildGrassField = function () {
+  try {
+    if (V3910.grassTex) {
+      v3910BuildIsle(ISLE.cur);
+      /* 강가 갈대·숲 덤불은 기존 것을 그대로 (아직 이 섬에 없으면 만든다) */
+      if (!GRASS.tall) buildTallGrassField();
+      if (!GRASS.under) buildUndergrowth();
+      return;
+    }
+  } catch (e) { V3910.fail.push('build:' + e.message); }
+  return _v3910BuildGrassField();
+};
+
+/* ── 부트: 잔디 아틀라스 → 마스크 → 바닥 → 초원 ───────────────── */
+(function v3910Boot() {
+  try { V3910.flowerTex = v3910FlowerAtlas(); } catch (e) { V3910.fail.push('flower:' + e.message); }
+  function start() {
+    try { v3910MaskBuild(); } catch (e) { V3910.fail.push('mask:' + e.message); }
+    try { v3910WarmLight(); } catch (e) { }
+    v3910WaitGround();
+    try {
+      v3910DropOldGrass();
+      V3910.built = {};
+      v3910BuildIsle(ISLE.cur);
+    } catch (e) { V3910.fail.push('grass:' + e.message); }
+    try { v3910PollenBuild(); } catch (e) { }
+    V3910.ready = true;
+    if (window.__gameErrors) window.__gameErrors.push('v3910:ready');
+  }
+  var img = new Image();
+  img.onload = function () {
+    try { V3910.grassTex = v3910GrassAtlasFromPhoto(img); }
+    catch (e) { V3910.fail.push('atlas:' + e.message); try { V3910.grassTex = v3910GrassAtlas(); } catch (e2) { } }
+    start();
+  };
+  img.onerror = function () {
+    V3910.fail.push('tex:grass');
+    try { V3910.grassTex = v3910GrassAtlas(); } catch (e) { }
+    start();
+  };
+  img.src = './assets/props/grass_atlas.png';
+})();
+
+function v3910WaitGround() {
+  if (V3910.groundOn) return;
+  if (typeof VEG2 !== 'undefined' && VEG2.ready && v3910GroundInstall()) return;
+  setTimeout(v3910WaitGround, 400);
+}
+
+/* 저사양 토글 — 풀 밀도를 그 자리에서 다시 깐다 */
+var _v3910SetLow = setLowSpec;
+setLowSpec = function (on) {
+  var r = _v3910SetLow(on);
+  try {
+    var old = V3910.grass[ISLE.cur];
+    if (old && old.parent) old.parent.remove(old);
+    V3910.grass[ISLE.cur] = null;
+    for (var k in V3910.flowers) {
+      if (k.indexOf(ISLE.cur + ':') !== 0) continue;
+      var fm = V3910.flowers[k];
+      if (fm && fm.parent) fm.parent.remove(fm);
+      delete V3910.flowers[k];
+    }
+    V3910.built[ISLE.cur] = null;
+    v3910BuildIsle(ISLE.cur);
+  } catch (e) { }
+  return r;
+};
+
+/* ── 매 프레임: 연기·꽃가루·바닥 길 on/off ─────────────────────── */
+var _v3910HUD = updateHUD;
+var _v3910T = 0, _v3910Acc = 0, _v3910SmokeAcc = 0;
+updateHUD = function (dt) {
+  _v3910HUD(dt);
+  try {
+    var d = dt || 0.016;
+    _v3910T += d; _v3910Acc += d; _v3910SmokeAcc += d;
+    v3910SmokeTick(_v3910T, d);
+    v3910PollenTick(_v3910T);
+    if (_v3910Acc > 0.5) {
+      _v3910Acc = 0;
+      if (V3910.groundUni) {
+        var want = (ISLE.cur === 'home') ? 1 : 0;
+        if (V3910.groundUni.uPathOn.value !== want) V3910.groundUni.uPathOn.value = want;
+      }
+    }
+    if (_v3910SmokeAcc > 1.5) {
+      _v3910SmokeAcc = 0;
+      for (var i = 0; i < structures.length; i++) {
+        var st = structures[i];
+        if (st.type !== 'campfire' || !st.group) continue;
+        try {
+          v3910SmokeAttach(st.group, st.lit !== false);
+          st.group.userData.v3910smokeOn = st.lit !== false;
+        } catch (e) { }
+      }
+    }
+  } catch (e) { if (!V3910.fail.length) V3910.fail.push('tick:' + e.message); }
+};
+
+/* ═══════════════════════════════════════════════════════════════════
+   🔎 검수 훅
+   =============================================================== */
+window.__game = window.__game || {};
+window.__game.v3910 = {
+  ver: V3910.ver,
+  state: function () {
+    var info = (renderer && renderer.info && renderer.info.render) ? renderer.info.render : {};
+    return {
+      ok: !!V3910.grassTex, ground: V3910.groundOn, mask: !!V3910.maskData,
+      grass: V3910.stats, calls: info.calls || 0, tris: info.triangles || 0,
+      smoke: V3910.smoke.length, pollen: !!V3910.pollen,
+      fail: V3910.fail.slice(0, 6), lows: (typeof LOWSPEC !== 'undefined') ? !!LOWSPEC.on : null,
+      path: +(V3910.groundUni ? V3910.groundUni.uPathOn.value : -1).toFixed(1)
+    };
+  },
+  pathAt: function (x, z) { return +v3910MaskAt(x, z).toFixed(3); },
+  grassGrid: function (n) {
+    var m = V3910.grass[ISLE.cur]; if (!m) return null;
+    n = n || 8; var g = [], i, j;
+    for (j = 0; j < n; j++) { g.push([]); for (i = 0; i < n; i++) g[j].push(0); }
+    var mm = new THREE.Matrix4(), p = new THREE.Vector3();
+    for (i = 0; i < m.count; i++) {
+      m.getMatrixAt(i, mm); p.setFromMatrixPosition(mm);
+      var gx = Math.floor((p.x + 48) / 96 * n), gz = Math.floor((p.z - 40) / 96 * n);
+      if (gx >= 0 && gx < n && gz >= 0 && gz < n) g[gz][gx]++;
+    }
+    return g;
+  },
+  maskRaw: function (x, z) {
+    var M = V3910_MASK, d = V3910.maskData;
+    var fx = (x - M.x0) / M.W * M.S, fy = (z - M.z0) / M.W * M.S;
+    var ix = fx | 0, iy = fy | 0;
+    return { fx: +fx.toFixed(1), fy: +fy.toFixed(1), r: d[(iy * M.S + ix) * 4],
+      s: M.S, x0: M.x0, z0: M.z0, W: M.W, w: cvw() };
+    function cvw() { return 0; }
+  },
+  terr: function (x, z) {
+    var h = terrainH(x, z);
+    return { h: +h.toFixed(2), dry: +((typeof desertW === 'function' ? desertW(x, z) : 0)).toFixed(2),
+      snow: +((typeof tundraW === 'function' ? tundraW(x, z) : 0)).toFixed(2),
+      bio: (function () { try { return biomeAt(x, z, h); } catch (e) { return '?'; } })(),
+      river: (function () { try { return nearRiver(x, z, 2.0); } catch (e) { return null; } })() };
+  },
+  maskPng: function () {
+    var M = V3910_MASK, d = V3910.maskData;
+    if (!d) return '';
+    var cv = document.createElement('canvas'); cv.width = cv.height = M.S;
+    var c = cv.getContext('2d'), img = c.createImageData(M.S, M.S);
+    for (var i = 0; i < d.length; i += 4) {
+      var p = d[i];
+      img.data[i] = p; img.data[i + 1] = d[i + 1]; img.data[i + 2] = d[i + 2]; img.data[i + 3] = 255;
+    }
+    c.putImageData(img, 0, 0);
+    return cv.toDataURL('image/png');
+  },
+  grassAt: function (x, z, r) {
+    /* 반경 r 안에 깔린 풀 인스턴스 수 (배치 검수용) */
+    var m = V3910.grass[ISLE.cur];
+    if (!m) return -1;
+    var dummy = new THREE.Matrix4(), p = new THREE.Vector3(), n = 0;
+    for (var i = 0; i < m.count; i++) {
+      m.getMatrixAt(i, dummy); p.setFromMatrixPosition(dummy);
+      if (Math.hypot(p.x - x, p.z - z) < (r || 10)) n++;
+    }
+    return n;
+  },
+  rebuild: function () {
+    v3910DropOldGrass();
+    for (var k in V3910.flowers) if (V3910.flowers[k] && V3910.flowers[k].parent) V3910.flowers[k].parent.remove(V3910.flowers[k]);
+    V3910.built = {};
+    v3910BuildIsle(ISLE.cur);
+    return this.state();
+  },
+  /* 검수용 — 카메라 정면(+Z) 3.6m 앞에 모닥불 */
+  fireAhead: function () {
+    var x = player.pos.x, z = player.pos.z - 3.6;
+    try { placeStructure('campfire', x - 0.3, z, 0, 1); } catch (e) { return 'err:' + e.message; }
+    for (var i = 0; i < structures.length; i++) if (structures[i].type === 'campfire') {
+      var st = structures[i];
+      try { v3910SmokeAttach(st.group, st.lit !== false); } catch (e2) { }
+      return { x: +st.x.toFixed(1), z: +st.z.toFixed(1), d: +Math.hypot(st.x - x, st.z - z).toFixed(2) };
+    }
+    return 'none';
+  },
+  /* 검수용 — 캠프 앞에 모닥불을 세우고 카메라를 참조 컷에 맞춘다 */
+  stage: function (mode) {
+    var x = player.pos.x, z = player.pos.z;
+    try { if (!nearestFire(9)) placeStructure('campfire', x + 2.6, z + 1.0, 0, 1); } catch (e) { }
+    return { x: x, z: z, mode: mode || 'camp' };
   }
 };
 
