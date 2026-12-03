@@ -2951,7 +2951,7 @@ body.targeting .toasts{top:calc(env(safe-area-inset-top) + 172px) !important}
 
 /* @@V399CSS@@ */
 /* ==========================================================================
-   🎮 WILD LIFE v3.9.12 — 보송보송 잔디 융단 · alphaToCoverage · 발밑 눕기 · Bloom
+   🎮 WILD LIFE v3.9.13 — 보송보송 잔디 융단 · 낮은 음영 대비 · 따뜻한 노란 흙길 · 파스텔 톤
    · 쨍한 주황(공격)·연두(점프·약초 줍기) 원색 배경을 지우고
      상단 아이콘 바와 같은 '다크 글래스 + 얇은 골드/민트 테두리 + 흰색 글씨'로 맞춘다
    · 상단 아이콘 밑에 이름표(설치·제작·지도·가방·도감·음악·소리·설정)
@@ -3290,7 +3290,7 @@ body.targeting .toasts{top:calc(env(safe-area-inset-top) + 172px) !important}
       </div>
       <div class="startSaveLine" id="startSaveLine"><span>저장 없음 · 새로 시작해요</span></div>
     </div>
-    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.12 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
+    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.13 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
   </div>
 
   <div class="slotPanel" id="slotPanel">
@@ -45621,7 +45621,7 @@ try {
 (function () {
   var f = $id('startFoot');
   if (!f) return;
-  f.innerHTML = 'WILD LIFE · v3.9.12 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
+  f.innerHTML = 'WILD LIFE · v3.9.13 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
 })();
 
 /* ── 8) 검수 API ─────────────────────────────────────────────── */
@@ -48430,7 +48430,7 @@ window.__game.v394 = {
    기존 v3.9.9 의 HUD·사운드·전투·모닥불 불꽃은 건드리지 않는다.
    =============================================================== */
 var V3910 = {
-  ver: '3.9.12',
+  ver: '3.9.13',
   grassTex: null, flowerTex: null,
   grass: {}, flowers: {},
   mask: null, maskData: null,
@@ -48622,7 +48622,8 @@ function v3910GroundInstall() {
     uDbg: { value: 0 },
     uLawnDark: { value: new THREE.Vector3(V3912PAL.dark[0], V3912PAL.dark[1], V3912PAL.dark[2]) },
     uLawnMid: { value: new THREE.Vector3(V3912PAL.mid[0], V3912PAL.mid[1], V3912PAL.mid[2]) },
-    uLawnHi: { value: new THREE.Vector3(V3912PAL.hi[0], V3912PAL.hi[1], V3912PAL.hi[2]) }
+    uLawnHi: { value: new THREE.Vector3(V3912PAL.hi[0], V3912PAL.hi[1], V3912PAL.hi[2]) },
+    uDirtC: { value: new THREE.Vector3(V3912PAL.dirt[0], V3912PAL.dirt[1], V3912PAL.dirt[2]) }
   };
   mat.onBeforeCompile = function (shader) {
     shader.uniforms.uTexSand = uni.uTexSand;
@@ -48637,6 +48638,7 @@ function v3910GroundInstall() {
     shader.uniforms.uLawnDark = uni.uLawnDark;
     shader.uniforms.uLawnMid = uni.uLawnMid;
     shader.uniforms.uLawnHi = uni.uLawnHi;
+    shader.uniforms.uDirtC = uni.uDirtC;
     V3910.groundUni = shader.uniforms;
     shader.vertexShader =
       'attribute vec3 aMx;\nvarying vec3 vMx;\nvarying vec3 vWP;\n' +
@@ -48647,7 +48649,7 @@ function v3910GroundInstall() {
     shader.fragmentShader =
       'uniform sampler2D uTexSand;\nuniform sampler2D uTexSnow;\nuniform sampler2D uTexDirt;\n' +
       'uniform sampler2D uMask;\nuniform float uMaskX0;\nuniform float uMaskZ0;\nuniform float uMaskW;\nuniform float uPathOn;\nuniform float uDbg;\n' +
-      'uniform vec3 uLawnDark;\nuniform vec3 uLawnMid;\nuniform vec3 uLawnHi;\n' +
+      'uniform vec3 uLawnDark;\nuniform vec3 uLawnMid;\nuniform vec3 uLawnHi;\nuniform vec3 uDirtC;\n' +
       'varying vec3 vMx;\nvarying vec3 vWP;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
@@ -48660,7 +48662,7 @@ function v3910GroundInstall() {
           'float _det = (cA.r + cA.g + cA.b) * 0.2 + (cD.r + cD.g + cD.b) * 0.1333;',
           'float _gw = clamp(wmx.x - wmx.y * 1.2 - wmx.z * 1.2, 0.0, 1.0);',
           /* ── 🟩 맑은 잔디: 텍스처 결을 밝기로만 받아 연두 팔레트에 입힌다 ── */
-          'float _f = smoothstep(0.24, 0.78, _det);',
+          'float _f = smoothstep(0.14, 0.88, _det);',
           'vec3 _lawn = mix(uLawnDark, uLawnHi, _f);',
           'vec2 _wuv = vWP.xz;',
           'float _n1 = texture2D(map, _wuv * 0.052 + vec2(0.13, 0.71)).g;',
@@ -48671,11 +48673,11 @@ function v3910GroundInstall() {
           'vec4 _mk = texture2D(uMask, _muv);',
           'float _patch = _mk.b;',
           'float _moss = _mk.g * _gw;',
-          '_lawn = mix(_lawn, uLawnMid, (1.0 - _f) * 0.30);',
-          '_lawn *= mix(vec3(1.0), vec3(1.045, 1.015, 0.955), _patch * _gw);',
-          '_lawn = mix(_lawn, _lawn * vec3(0.90, 1.00, 0.84), _moss * 0.55);',
-          '_lawn *= 0.978 + 0.042 * _n2;',
-          '_lawn *= 0.965 + 0.070 * smoothstep(0.30, 0.85, _n1 * 0.5 + _det * 0.5);',
+          '_lawn = mix(_lawn, uLawnMid, (1.0 - _f) * 0.14);',
+          '_lawn *= mix(vec3(1.0), vec3(1.030, 1.010, 0.970), _patch * _gw);',
+          '_lawn = mix(_lawn, _lawn * vec3(0.962, 1.005, 0.935), _moss * 0.22);',
+          '_lawn *= 0.994 + 0.012 * _n2;',
+          '_lawn *= 0.990 + 0.020 * smoothstep(0.30, 0.85, _n1 * 0.5 + _det * 0.5);',
           'vec4 texelColor = vec4(_lawn, 1.0) * wmx.x;',
           'texelColor += cB * wmx.y;',
           'texelColor += cC * wmx.z;',
@@ -48689,10 +48691,11 @@ function v3910GroundInstall() {
           'vec4 _s1 = texture2D(uTexDirt, _wuv * 0.29 + vec2(0.31, 0.07));',
           'vec4 _s2 = texture2D(uTexDirt, _wuv * 1.55 + vec2(0.61, 0.43));',
           'float _grain = _s1.r * 0.60 + _s2.g * 0.40;',
-          'vec3 _dirt = vec3(0.640, 0.565, 0.440) * (0.74 + 0.56 * _grain);',
-          '_dirt *= 0.92 + 0.24 * _patch;',
+          /* 🟡 v3.9.13 — 따뜻하고 밝은 노란 흙 (골든 샌드) */
+          'vec3 _dirt = uDirtC * (0.92 + 0.20 * _grain);',
+          '_dirt *= 0.97 + 0.08 * _patch;',
           'float _peb = smoothstep(0.70, 0.88, _s2.r) * smoothstep(0.55, 0.90, _s1.g);',
-          '_dirt += vec3(0.100, 0.094, 0.078) * _peb;',
+          '_dirt += uDirtC * 0.26 * _peb;',
           /* 번진 가장자리 — 흙색을 반투명하게 겹쳐 물이 스며든 자국처럼 */
           'float _halo = (1.0 - smoothstep(0.30, 0.86, _field)) * smoothstep(0.14, 0.44, _pv0) * smoothstep(0.10, 0.40, _field);',
           'diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, _dirt, 0.52), _halo * 0.60);',
@@ -48773,7 +48776,7 @@ function v3910Sway(mat, grassBlade) {
           '      float _amt = _kk * (_hgt * _hgt * 0.82 + _hgt * 0.18);',
           '      transformed.x += _lx * _amt * (0.30 / _sx);',
           '      transformed.z += _lz * _amt * (0.30 / _sx);',
-          '      transformed.y *= (1.0 - _kk * _hgt * 0.55);',
+          '      transformed.y *= (1.0 - _kk * _hgt * 0.30);',
           '      vFlat = _kk * _hgt;',
           '    }',
           '  }',
@@ -48786,12 +48789,16 @@ function v3910Sway(mat, grassBlade) {
       frag = [
         '  float _gy = clamp(vGY, 0.0, 1.0);',
         '  float _lum = clamp(diffuseColor.g * 1.15, 0.0, 1.30);',
-        '  vec3 _gc = mix(uRootC, uMidC, smoothstep(0.06, 0.66, _gy));',
-        '  _gc = mix(_gc, uTipC, smoothstep(0.56, 1.0, _gy));',
-        '  diffuseColor.rgb = _gc * (0.86 + 0.17 * _lum);',
-        '  diffuseColor.rgb = mix(diffuseColor.rgb, uRootC * 1.05, vFlat * 0.45);',
-        '  diffuseColor.rgb *= (1.0 - 0.30 * vFlat);',
-        '  diffuseColor.a *= mix(0.60, 1.0, smoothstep(0.0, 0.10, _gy));',
+        /* 🖌 v3.9.13 — 붓 결(밝기) 대비를 45%만 반영: 어두운 붓자락이 점처럼 보이지 않는다 */
+        '  float _lc = mix(1.0, _lum, 0.45);',
+        /* 밑동은 지면색에 붙이고 중간부터 서서히 밝아지는 완만한 그라디언트 */
+        '  vec3 _gc = mix(uRootC, uMidC, smoothstep(0.02, 0.80, _gy));',
+        '  _gc = mix(_gc, uTipC, smoothstep(0.60, 1.0, _gy));',
+        '  diffuseColor.rgb = _gc * (0.975 + 0.050 * _lc);',
+        /* 발밑 눕기 — 색은 거의 그대로 두고 아주 살짝만 가라앉힌다(시커먼 자국 제거) */
+        '  diffuseColor.rgb = mix(diffuseColor.rgb, uMidC, vFlat * 0.14);',
+        '  diffuseColor.rgb *= (1.0 - 0.055 * vFlat);',
+        '  diffuseColor.a *= mix(0.86, 1.0, smoothstep(0.0, 0.10, _gy));',
         ''
       ].join('\n');
     } else {
@@ -48934,9 +48941,10 @@ function v3910GrassAtlas() {
       return 'rgba(' + q + ',' + q + ',' + Math.round(q * 0.96) + ',' + a + ')';
     }
     var g = c.createLinearGradient(x0, y0, x0, y0 - len);
-    g.addColorStop(0, tone_(206 * tone, alpha));
-    g.addColorStop(0.55, tone_(234 * tone, alpha));
-    g.addColorStop(1, tone_(250 * tone, alpha));
+    /* 🖌 v3.9.13 — 밑동 206→240: 밝기 차이를 좁혀 어두운 밑동 얼룩이 안 생긴다 */
+    g.addColorStop(0, tone_(240 * tone, alpha));
+    g.addColorStop(0.55, tone_(248 * tone, alpha));
+    g.addColorStop(1, tone_(254 * tone, alpha));
     c.fillStyle = g;
     c.beginPath();
     c.moveTo(L[0][0], L[0][1]);
@@ -48956,7 +48964,7 @@ function v3910GrassAtlas() {
       var bx0 = ox + C * 0.10 + rnd() * C * 0.80;
       blade(bx0, oy + C - 2, C * (0.24 + rnd() * 0.24),
         (widMin + rnd() * (widMax - widMin)) * 1.15,
-        (rnd() - 0.5) * lean * 1.25, (rnd() - 0.5) * 0.40, 0.58, 0.90 + rnd() * 0.07);
+        (rnd() - 0.5) * lean * 1.25, (rnd() - 0.5) * 0.40, 0.80, 0.975 + rnd() * 0.025);
     }
     /* 앞 레이어 */
     for (var cl = 0; cl < clusters; cl++) {
@@ -48967,7 +48975,7 @@ function v3910GrassAtlas() {
         var wid = widMin + rnd() * (widMax - widMin);
         var sx = cx + (rnd() - 0.5) * C * 0.17;
         var sy = oy + C - 2 - rnd() * 7;
-        blade(sx, sy, len, wid, ang, (rnd() - 0.5) * 0.55, 1.0, 0.95 + rnd() * 0.09);
+        blade(sx, sy, len, wid, ang, (rnd() - 0.5) * 0.55, 1.0, 0.985 + rnd() * 0.015);
       }
     }
     c.restore();
@@ -49138,9 +49146,10 @@ function v3910GrassBuild(isle) {
     dummy.updateMatrix();
     inst.setMatrixAt(placed, dummy.matrix);
     /* 포기별 색은 아주 옅게만 — 실제 초록은 셰이더 그라데이션이 정한다 */
-    if (isle === 'tundra') color.setHSL(0.118 + Math.random() * 0.030, 0.10 + Math.random() * 0.10, 0.90 + Math.random() * 0.10);
-    else if (isle === 'jungle') color.setHSL(0.245 + Math.random() * 0.035, 0.12 + Math.random() * 0.12, 0.86 + Math.random() * 0.12);
-    else color.setHSL(0.215 + Math.random() * 0.045, 0.10 + Math.random() * 0.12, 0.88 + Math.random() * 0.12);
+    /* 🖌 v3.9.13 — 포기별 색조 편차를 아주 옅게: 멀리서 얼룩덜룩한 자리가 안 보인다 */
+    if (isle === 'tundra') color.setHSL(0.128 + Math.random() * 0.012, 0.035 + Math.random() * 0.030, 0.975 + Math.random() * 0.020);
+    else if (isle === 'jungle') color.setHSL(0.262 + Math.random() * 0.014, 0.040 + Math.random() * 0.035, 0.965 + Math.random() * 0.025);
+    else color.setHSL(0.262 + Math.random() * 0.016, 0.035 + Math.random() * 0.035, 0.972 + Math.random() * 0.022);
     inst.setColorAt(placed, color);
     placed++;
   }
@@ -49537,22 +49546,22 @@ function v3910WarmLight() {
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i];
       if (k.t >= 0.33 && k.t <= 0.70) {
-        k.sun = 0xfff5dc;
-        k.hs = 0xdfe9ee;       /* 하늘광을 밝게 — 그늘도 회색으로 죽지 않게 */
-        k.hg = 0x8f9463;
-        k.ai = 0.15;
-        k.hi = Math.min(0.62, (k.hi || 0.42) * 1.30);
-        k.fog = 0xdbe7dc;
+        k.sun = 0xfff8e6;      /* 🟡 따뜻한 크림 햇살 */
+        k.hs = 0xe4edf0;       /* 하늘광을 살짝 밝게 — 그늘도 회색으로 죽지 않게 */
+        k.hg = 0x9aa06e;       /* 바닥 반사광도 조금 밝게: 풀밑 그늘이 시커멓게 안 깔린다 */
+        k.ai = 0.16;
+        k.hi = Math.min(0.66, (k.hi || 0.42) * 1.36);
+        k.fog = 0xe4ead2;
       }
     }
     LOOK.exp = 1.06;
     LOOK.sunMul = 1.26;
-    LOOK.hemiMul = 1.18;
-    LOOK.ambMul = 1.30;
-    LOOK.fogTint = 0xdde5ca;
-    LOOK.fogTintAmt = 0.08;
+    LOOK.hemiMul = 1.20;
+    LOOK.ambMul = 1.32;
+    LOOK.fogTint = 0xe7ebcd;
+    LOOK.fogTintAmt = 0.09;
     if (typeof renderer !== 'undefined' && renderer) renderer.toneMappingExposure = LOOK.exp;
-    sun.color.setHex(0xfff6e4);
+    sun.color.setHex(0xfffae8);
   } catch (e) { }
 }
 
@@ -49626,22 +49635,29 @@ buildGrassField = function () {
      알파테스트 폴백으로 내려간다.
    =============================================================== */
 var V3912PAL = {
-  /* 지면 (텍스처는 '결'로만 쓰고 색은 여기서 정한다) */
-  dark: [0.245, 0.392, 0.108],
-  mid:  [0.318, 0.492, 0.150],
-  hi:   [0.412, 0.612, 0.204],
-  /* 풀 — 밑동은 지면 평균색과 같게 */
-  grassRoot: [0.330, 0.502, 0.150],
-  grassMid:  [0.400, 0.578, 0.172],
-  grassTip:  [0.600, 0.752, 0.282]
+  /* 지면 (텍스처는 '결'로만 쓰고 색은 여기서 정한다)
+     🖌 v3.9.13 — 어두운 올리브를 걷어내고 밝고 맑은 연두. 세 톤의 간격을 좁혀
+     지면에 짙은 얼룩이 남지 않게 한다. */
+  dark: [0.260, 0.625, 0.172],
+  mid:  [0.330, 0.768, 0.200],
+  hi:   [0.428, 0.952, 0.256],
+  /* 풀 — 밑동은 지면 평균색과 거의 같게(이음매·시커먼 밑동 제거) */
+  grassRoot: [0.276, 0.700, 0.180],
+  grassMid:  [0.345, 0.838, 0.216],
+  grassTip:  [0.492, 1.060, 0.310],
+  /* 🟡 v3.9.13 — 흙길: 회갈색 대신 따뜻한 노란기(골든 샌드·황토) */
+  dirt: [0.975, 0.768, 0.520]
 };
 V3912U.root.value.set(V3912PAL.grassRoot[0], V3912PAL.grassRoot[1], V3912PAL.grassRoot[2]);
 V3912U.mid.value.set(V3912PAL.grassMid[0], V3912PAL.grassMid[1], V3912PAL.grassMid[2]);
 V3912U.tip.value.set(V3912PAL.grassTip[0], V3912PAL.grassTip[1], V3912PAL.grassTip[2]);
 
 /* ── 따뜻한 색보정 + 약한 톤 정리 (마지막 패스) ─────────────────── */
+var V3913_TUNE = { sat: 0.95, lift: 0.002, warm: [1.042, 1.016, 0.956] };
 var V3912_GRADE = {
-  uniforms: { tDiffuse: { value: null }, uWarm: { value: 1.0 } },
+  uniforms: { tDiffuse: { value: null }, uWarm: { value: 1.0 },
+    uSat: { value: V3913_TUNE.sat }, uLift: { value: V3913_TUNE.lift },
+    uWarmC: { value: new THREE.Vector3(V3913_TUNE.warm[0], V3913_TUNE.warm[1], V3913_TUNE.warm[2]) } },
   vertexShader: [
     'varying vec2 vUv;',
     'void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }'
@@ -49649,18 +49665,22 @@ var V3912_GRADE = {
   fragmentShader: [
     'uniform sampler2D tDiffuse;',
     'uniform float uWarm;',
+    'uniform float uSat;',
+    'uniform float uLift;',
+    'uniform vec3 uWarmC;',
     'varying vec2 vUv;',
     'void main() {',
     '  vec4 c = texture2D(tDiffuse, vUv);',
     '  vec3 s = c.rgb;',
     '  float l = dot(s, vec3(0.299, 0.587, 0.114));',
     /* 하이라이트는 살구빛, 그림자는 아주 살짝 초록빛 */
-    '  vec3 warm = vec3(1.032, 1.008, 0.960);',
-    '  vec3 cool = vec3(0.984, 1.006, 1.012);',
-    '  s *= mix(cool, warm, smoothstep(0.12, 0.86, l) * uWarm);',
-    /* 아주 약한 채도 보강 + 하이라이트 리프트 */
-    '  s = mix(vec3(l), s, 1.0 + 0.055 * uWarm);',
-    '  s += 0.010 * smoothstep(0.55, 1.0, l) * uWarm;',
+    '  vec3 warm = uWarmC;',
+    '  vec3 cool = vec3(0.988, 1.002, 1.008);',
+    '  s *= mix(cool, warm, smoothstep(0.10, 0.90, l) * uWarm);',
+    /* 🖌 v3.9.13 — 채도는 살짝 낮추고(uSat), 밝은 곳엔 은은한 크림빛 햇살을 얹는다 */
+    '  s = mix(vec3(l), s, uSat);',
+    '  s += vec3(0.016, 0.013, 0.004) * smoothstep(0.28, 1.0, l) * uWarm;',
+    '  s += uLift;                                  /* 전체를 살짝 들어 명암 대비를 낮춘다 */',
     '  gl_FragColor = vec4(clamp(s, 0.0, 1.0), c.a);',
     '}'
   ].join('\n')
@@ -49700,7 +49720,7 @@ function v3912PostBuild() {
     rt.texture.name = 'v3912.scene';
     var comp = new THREE.EffectComposer(renderer, rt);
     var rp = new THREE.RenderPass(scene, camera);
-    var bloom = new THREE.UnrealBloomPass(new THREE.Vector2(w, h), 0.22, 0.55, 0.88);
+    var bloom = new THREE.UnrealBloomPass(new THREE.Vector2(w, h), 0.18, 0.55, 0.90);
     bloom.enabled = P.bloomOn;
     var grade = new THREE.ShaderPass(V3912_GRADE);
     grade.renderToScreen = true;
@@ -49792,7 +49812,7 @@ setLowSpec = function (on) {
 
 window.__game = window.__game || {};
 window.__game.v3912 = {
-  ver: '3.9.12',
+  ver: '3.9.13',
   state: function () {
     var P = V3912_POST, m = V3910_GRASS_MAT;
     var aa = null;
@@ -49931,6 +49951,43 @@ window.__game.v3912 = {
     if (mid) { V3912PAL.grassMid = mid; V3912U.mid.value.set(mid[0], mid[1], mid[2]); }
     if (tip) { V3912PAL.grassTip = tip; V3912U.tip.value.set(tip[0], tip[1], tip[2]); }
     return V3912PAL;
+  },
+  /* v3.9.13 검수용 — 지면 · 흙 실시간 조정 */
+  setGround: function (dark, mid, hi, dirt) {
+    var u = V3910.groundUni;
+    function put(key, v, idx) {
+      if (!v) return;
+      V3912PAL[idx] = v;
+      if (u && u[key]) u[key].value.set(v[0], v[1], v[2]);
+    }
+    put('uLawnDark', dark, 'dark'); put('uLawnMid', mid, 'mid'); put('uLawnHi', hi, 'hi'); put('uDirtC', dirt, 'dirt');
+    return { dark: V3912PAL.dark, mid: V3912PAL.mid, hi: V3912PAL.hi, dirt: V3912PAL.dirt, uni: !!u };
+  },
+  /* v3.9.13 검수용 — 색보정·조명 실시간 조정 */
+  setGrade: function (sat, lift, warmR, warmG, warmB) {
+    var g = V3912_POST.grade;
+    if (!g || !g.material || !g.material.uniforms) return 'no-grade';
+    var u = g.material.uniforms;
+    if (sat !== undefined && sat !== null && u.uSat) u.uSat.value = sat;
+    if (lift !== undefined && lift !== null && u.uLift) u.uLift.value = lift;
+    V3913_TUNE.sat = (sat === undefined || sat === null) ? V3913_TUNE.sat : sat;
+    V3913_TUNE.lift = (lift === undefined || lift === null) ? V3913_TUNE.lift : lift;
+    V3913_TUNE.warm = [warmR === undefined ? V3913_TUNE.warm[0] : warmR, warmG === undefined ? V3913_TUNE.warm[1] : warmG, warmB === undefined ? V3913_TUNE.warm[2] : warmB];
+    if (u.uWarmC) u.uWarmC.value.set(V3913_TUNE.warm[0], V3913_TUNE.warm[1], V3913_TUNE.warm[2]);
+    return V3913_TUNE;
+  },
+  setLight: function (sunMul, hemiMul, ambMul, exp) {
+    if (sunMul) LOOK.sunMul = sunMul;
+    if (hemiMul) LOOK.hemiMul = hemiMul;
+    if (ambMul) LOOK.ambMul = ambMul;
+    if (exp) { LOOK.exp = exp; renderer.toneMappingExposure = exp; }
+    try { applySky(); } catch (e) { }
+    return { sun: +sun.intensity.toFixed(2), hemi: +hemi.intensity.toFixed(2), amb: +amb.intensity.toFixed(2), exp: renderer.toneMappingExposure };
+  },
+  setSun: function (hex, si) {
+    if (hex) sun.color.setHex(hex);
+    if (si !== undefined && si !== null) sun.intensity = si;
+    return { c: sun.color.getHexString(), i: +sun.intensity.toFixed(2) };
   }
 };
 
