@@ -3100,7 +3100,7 @@ body.targeting .toasts{top:calc(env(safe-area-inset-top) + 172px) !important}
       </div>
       <div class="startSaveLine" id="startSaveLine"><span>저장 없음 · 새로 시작해요</span></div>
     </div>
-    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.7 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
+    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.8 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
   </div>
 
   <div class="slotPanel" id="slotPanel">
@@ -35627,6 +35627,187 @@ function ccWire() {
   }
   window.addEventListener('resize', function () { if (CCP.on) ccRender(); });
 }
+/* ==========================================================================
+   🦊 v3.9.8 — 린족풍 AI 3D 여캐(hero_female_ai.glb)를 주인공으로
+   --------------------------------------------------------------------------
+   · 원본: work/chars_hq/prev_ai3d/drop_in/assets/humans/hero_female_ai.glb
+     (Hunyuan3D-2.1 형상 62k tris + 4면 아틀라스 2048² + UAL 68본·28클립, 6.58 MB)
+     실측: 키 1.63 m(귀끝)·정수리 1.455 m·발 z=0·정면 +Z (verify_ai3d.json)
+   · v3.5 의 절차 두상·헤어·야생 팔레트는 '텍스처 없는 Quaternius 모델' 전용이라
+     이 모델에 그대로 태우면 얼굴 텍스처가 지워지고(m.map=null) 머리가 새로 붙는다.
+     그래서 여캐(f)만 '텍스처 모드'(HERO.ai)로 갈라:
+       - 재질: GLB 아틀라스 유지(이 게임은 outputEncoding=Linear → map.encoding 도 Linear)
+       - 두상: 모델 머리를 그대로 두고, 모자용 Head 소켓만 만든다
+       - 본: UE식 이름(hand_r·thigh_l·pelvis·spine_03 …) 별칭으로 장비 소켓 연결
+   · 남캐(m)는 기존 hero.glb + 절차 두상 경로 그대로.
+   ========================================================================== */
+var V398 = {
+  ver: '3.9.8',
+  on: true,
+  file: 'hero_female_ai.glb',
+  scale: 1.12,         /* 인게임 배율 — heroBodyScale 위에 곱한다(1.63 m → 1.83 m, 기존 여캐 키에 맞춤) */
+  headR: 0.15          /* 모자 착용 높이 기준(머리 반지름) */
+};
+(function v398HeroAI() {
+  /* ── 1. 모델 교체 ─────────────────────────────────────────────────── */
+  HERO.files.f = V398.file;
+  /* 남캐(hero.glb)는 이제 쓰지 않으므로 시작할 때 함께 받지 않는다 — 모바일 데이터 절약 */
+  heroPreload = function () { heroLoad('f', function () { }); };
+
+  /* ── 2. 본 이름 별칭 (UAL/UE식) ───────────────────────────────────── */
+  var ALIAS = {
+    'Hand.R': 'hand_r', 'HandR': 'hand_r', 'Hand_R': 'hand_r',
+    'Hand.L': 'hand_l', 'HandL': 'hand_l', 'Hand_L': 'hand_l',
+    'Chest': 'spine_03', 'Torso': 'spine_02', 'Hips': 'pelvis',
+    'UpperArm.R': 'upperarm_r', 'UpperArm.L': 'upperarm_l',
+    'LowerArm.R': 'lowerarm_r', 'LowerArm.L': 'lowerarm_l',
+    'UpperLeg.R': 'thigh_r', 'UpperLeg.L': 'thigh_l',
+    'LowerLeg.R': 'calf_r', 'LowerLeg.L': 'calf_l',
+    'Foot.R': 'foot_r', 'Foot.L': 'foot_l',
+    'Neck': 'neck_01'
+  };
+  var _findBone = heroFindBone;
+  heroFindBone = function (root, names) {
+    var hit = _findBone(root, names);
+    if (hit || !HERO.ai) return hit;
+    for (var i = 0; i < names.length; i++) {
+      var a = ALIAS[names[i]];
+      if (!a) continue;
+      var o = root.getObjectByName(a);
+      if (o) return o;
+    }
+    return null;
+  };
+
+  /* ── 3. 재질 — 아틀라스 텍스처 유지 ───────────────────────────────── */
+  var _prep = heroPrepMaterials;
+  heroPrepMaterials = function (root, cfg) {
+    if (!HERO.ai) return _prep(root, cfg);
+    var mats = {};
+    root.traverse(function (o) {
+      if (!o.isMesh && !o.isSkinnedMesh) return;
+      o.castShadow = true;
+      o.receiveShadow = false;
+      o.frustumCulled = false;
+      var list = Array.isArray(o.material) ? o.material : [o.material];
+      for (var i = 0; i < list.length; i++) {
+        var m = list[i];
+        if (!m) continue;
+        if (!m.userData._v398) {
+          var c = m.clone();
+          c.userData._v398 = 1;
+          if (Array.isArray(o.material)) o.material[i] = c; else o.material = c;
+          m = c;
+        }
+        /* 씬에 환경맵이 없어 metalness 1 은 새까맣게 보인다 */
+        if (m.metalness !== undefined) m.metalness = 0.0;
+        if (m.roughness !== undefined) m.roughness = 0.88;
+        if (m.map) {
+          /* 이 게임은 Linear 로 그린다 — GLB 의 sRGB 디코드를 끄고 지형과 밝기를 맞춘다 */
+          if (THREE.LinearEncoding !== undefined) m.map.encoding = THREE.LinearEncoding;
+          m.map.anisotropy = 4;
+          m.map.needsUpdate = true;
+        }
+        m.needsUpdate = true;
+        mats[m.name || ('mat' + i)] = m;
+      }
+    });
+    return mats;
+  };
+
+  /* ── 4. 두상 — 모델 머리를 살리고 모자 소켓만 ────────────────────── */
+  var _hideHead = heroHideGltfHead;
+  heroHideGltfHead = function (root) {
+    if (!HERO.ai) _hideHead(root);
+  };
+  var _buildHead = heroBuildHead;
+  heroBuildHead = function (ctx, root, cfg) {
+    if (!HERO.ai) return _buildHead(ctx, root, cfg);
+    var bone = ctx.bones.head;
+    if (!bone) return null;
+    root.updateMatrixWorld(true);
+    if (ctx.headG && ctx.headG.parent) ctx.headG.parent.remove(ctx.headG);
+    ctx.headMesh = null;
+    ctx.hairG = null;
+    ctx.faceTex = null;
+    var sock = heroBoneSocket(bone, root, { alignWorld: true });
+    /* v3.7 의 '소두 교정' 배율(1.3)은 절차 두상용 — 텍스처 머리에는 적용하지 않는다 */
+    if (sock) sock.__v37scale13 = 1;
+    ctx.headG = sock;
+    ctx.headR = V398.headR;
+    return sock;
+  };
+
+  /* ── 5. 여캐 고정 + 배율 ──────────────────────────────────────────── */
+  var _attach = heroAttach;
+  heroAttach = function (cfg) {
+    cfg = cfg || {};
+    if (cfg.g !== 'm') cfg.g = 'f';
+    HERO.ai = (cfg.g === 'f');
+    return _attach(cfg);
+  };
+  var _defaultCfg = heroDefaultCfg;
+  heroDefaultCfg = function () {
+    var c = _defaultCfg();
+    c.g = 'f';
+    return c;
+  };
+  var _maybeOpen = ccMaybeOpen;
+  ccMaybeOpen = function () {
+    if (S && S.hero) S.hero.g = 'f';
+    return _maybeOpen();
+  };
+  var _bodyScale = heroBodyScale;
+  heroBodyScale = function (cfg) {
+    var sc = _bodyScale(cfg);
+    if (HERO.ai) { sc.x *= V398.scale; sc.y *= V398.scale; sc.z *= V398.scale; }
+    return sc;
+  };
+
+  /* ── 6. 검수 API ──────────────────────────────────────────────────── */
+  function v398Info() {
+    var out = {
+      ver: V398.ver, ai: !!HERO.ai, file: HERO.files.f,
+      ready: !!HERO.ready, clips: HERO.meta.clips, cur: HERO.curName,
+      tris: Math.round(HERO.meta.tris),
+      bones: Object.keys(HERO.bones).filter(function (k) { return !!HERO.bones[k]; }),
+      mapped: null, h: null, footY: null, ground: +(player.pos.y || 0).toFixed(3),
+      tex: null, scale: V398.scale
+    };
+    if (HERO.root) {
+      var bb = new THREE.Box3().setFromObject(HERO.root);
+      out.h = +(bb.max.y - bb.min.y).toFixed(3);
+      out.minY = +(bb.min.y - player.pos.y).toFixed(3);
+      out.tex = [];
+      HERO.root.traverse(function (o) {
+        if (!o.isMesh && !o.isSkinnedMesh) return;
+        var mm = o.material;
+        out.tex.push(!!(mm && mm.map && mm.map.image));
+      });
+    }
+    var fL = HERO.root ? (HERO.root.getObjectByName('foot_l') || HERO.root.getObjectByName('Foot.L')) : null;
+    var fR = HERO.root ? (HERO.root.getObjectByName('foot_r') || HERO.root.getObjectByName('Foot.R')) : null;
+    if (fL) out.footL = +(fL.getWorldPosition(new THREE.Vector3()).y - player.pos.y).toFixed(3);
+    if (fR) out.footR = +(fR.getWorldPosition(new THREE.Vector3()).y - player.pos.y).toFixed(3);
+    return out;
+  }
+  window.__v398api = {
+    info: v398Info,
+    scale: function (v) { if (v !== undefined) V398.scale = +v || 1; return V398.scale; },
+    foot: function () {
+      if (!HERO.root) return null;
+      var v = new THREE.Vector3();
+      var o = {};
+      var names = ['foot_l', 'foot_r', 'ball_l', 'ball_r'];
+      for (var i = 0; i < names.length; i++) {
+        var b = HERO.root.getObjectByName(names[i]);
+        if (b) { b.getWorldPosition(v); o[names[i]] = +(v.y - player.pos.y).toFixed(3); }
+      }
+      return o;
+    }
+  };
+})();
+
 /* 초기화 — GLB 프리로드 + 자동 커마 진입 */
 (function heroBoot() {
   try {
@@ -44831,7 +45012,7 @@ try { sndLoad(); } catch (e) { }
 (function () {
   var f = $id('startFoot');
   if (!f) return;
-  f.innerHTML = 'WILD LIFE · v3.9.7 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 초록 버튼/Space';
+  f.innerHTML = 'WILD LIFE · v3.9.8 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 초록 버튼/Space';
 })();
 
 /* ── 8) 검수 API ─────────────────────────────────────────────── */
@@ -47460,6 +47641,10 @@ window.__game.v394 = {
 
 /* @@/V394JS@@ */
 })();
+
+/* 🦊 v3.9.8 — 검수 훅: __game 객체는 위쪽에서 새로 만들어지므로 여기서 다시 붙인다 */
+window.__game = window.__game || {};
+if (window.__v398api) window.__game.v398 = window.__v398api;
 
 </script>
 </body>
