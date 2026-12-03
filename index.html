@@ -49348,6 +49348,12 @@ function v3910BuildIsle(isle) {
   if (!V3910.grassTex) return;
   var g = v3910GrassBuild(isle);
   if (g) v3910FlowerBuild(isle);
+  /* 갈대·숲 덤불은 섬마다 한 번씩만 (v3.9.9 자산 그대로) */
+  if (!V3910.tallBuilt) V3910.tallBuilt = {};
+  if (!V3910.tallBuilt[isle] && isle !== 'snow') {
+    try { if (!GRASS.tall) buildTallGrassField(); if (!GRASS.under) buildUndergrowth(); } catch (e) { }
+    V3910.tallBuilt[isle] = true;
+  }
   V3910.built[isle] = g ? 'grass' : 'none';
   if (isle === 'home') v3910PollenBuild();
 }
@@ -49358,9 +49364,6 @@ buildGrassField = function () {
   try {
     if (V3910.grassTex) {
       v3910BuildIsle(ISLE.cur);
-      /* 강가 갈대·숲 덤불은 기존 것을 그대로 (아직 이 섬에 없으면 만든다) */
-      if (!GRASS.tall) buildTallGrassField();
-      if (!GRASS.under) buildUndergrowth();
       return;
     }
   } catch (e) { V3910.fail.push('build:' + e.message); }
