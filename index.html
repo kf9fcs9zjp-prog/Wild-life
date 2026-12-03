@@ -49522,6 +49522,10 @@ window.__game.v3910 = {
     }
     return n;
   },
+  lowspec: function (on) {
+    var r = setLowSpec(on);
+    return { on: LOWSPEC.on, grass: (V3910.grass[ISLE.cur] ? V3910.grass[ISLE.cur].count : 0), shadows: renderer.shadowMap.enabled };
+  },
   rebuild: function () {
     v3910DropOldGrass();
     for (var k in V3910.flowers) if (V3910.flowers[k] && V3910.flowers[k].parent) V3910.flowers[k].parent.remove(V3910.flowers[k]);
