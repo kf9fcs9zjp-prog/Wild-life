@@ -48719,7 +48719,7 @@ function v3910Sway(mat, grassBlade) {
       grad =
         '  float _gy = clamp(vGY, 0.0, 1.0);\n' +
         '  float _gTop = smoothstep(0.42, 1.0, _gy);\n' +
-        '  vec3 _gc = vec3(0.555, 0.655, 0.215);\n' +
+        '  vec3 _gc = vec3(0.585, 0.680, 0.235);\n' +
         /* 붓 자국의 밝기만 남기고 색은 그라데이션이 정한다 */
         '  float _lum = clamp(dot(diffuseColor.rgb, vec3(0.32, 0.56, 0.12)) * 1.35, 0.0, 1.5);\n' +
         '  diffuseColor.rgb = _gc * (0.82 + 0.20 * _lum) * (1.0 + 0.24 * _gTop);\n' +
@@ -48997,7 +48997,7 @@ function v3910GrassBuild(isle) {
     /* 길 위는 성기게 — 가장자리로 갈수록 자연스럽게 물러난다 */
     if (pv > 0.52 + (Math.random() - 0.5) * 0.34) continue;
     var nearPath = pv > 0.12;
-    var sw = (0.38 + Math.random() * 0.28) * (isle === 'jungle' ? 1.18 : 1.0);
+    var sw = (0.48 + Math.random() * 0.32) * (isle === 'jungle' ? 1.18 : 1.0);
     var sh = (0.43 + Math.random() * 0.27) * tall;
     if (Math.random() < 0.09) sh *= 1.5;                       /* 가끔 키 큰 포기 */
     if (nearPath) sh *= clamp(1 - pv * 1.35, 0.30, 1);
