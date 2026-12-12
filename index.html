@@ -3290,7 +3290,7 @@ body.targeting .toasts{top:calc(env(safe-area-inset-top) + 172px) !important}
       </div>
       <div class="startSaveLine" id="startSaveLine"><span>저장 없음 · 새로 시작해요</span></div>
     </div>
-    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.16 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
+    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.17 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
   </div>
 
   <div class="slotPanel" id="slotPanel">
@@ -35889,7 +35889,7 @@ function ccWire() {
    · 남캐(m)는 기존 hero.glb + 절차 두상 경로 그대로.
    ========================================================================== */
 var V398 = {
-  ver: '3.9.16',
+  ver: '3.9.17',
   on: true,
   /* 🦊 v3.9.15 — v3.9.14 의 새 여캐 v8 은 두상·표정이 마음에 안 든다며 반려("미안 캐릭터는 원래께 낫다 ..ㅋㅋ").
      v3.9.8~v3.9.13 의 사막여우 귀 여캐(hero_female_ai.glb)로 되돌린다.
@@ -45625,7 +45625,7 @@ try {
 (function () {
   var f = $id('startFoot');
   if (!f) return;
-  f.innerHTML = 'WILD LIFE · v3.9.16 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
+  f.innerHTML = 'WILD LIFE · v3.9.17 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
 })();
 
 /* ── 8) 검수 API ─────────────────────────────────────────────── */
@@ -50228,6 +50228,8 @@ window.__game.v3910 = {
    🦖 WILD LIFE v3.9.14 — AI 3D 공룡 5종
      (랩터 · 스테고사우루스 · 프테라노돈 · 티라노사우루스 · 브라키오사우루스)
      + v3.9.16 — 파라사우롤로푸스 · 안킬로사우루스 2종 추가(총 7종).
+     + v3.9.17 — 스피노사우루스 · 알로사우루스 2종 추가(총 9종). Death 접지 클램프를
+       월드 축으로 고쳐(루트 본 로컬 Z가 기울어 있던 버그) 몸통이 땅에 눕는다.
      신규 2종은 Death 가 요 회전으로 가라앉던 구판 대신 **옆으로 넘어지는** 클립이고,
      지면 접지 클램프를 반복 수렴시켜 발이 바닥을 뚫지 않는다.
    --------------------------------------------------------------------------
@@ -50240,6 +50242,7 @@ window.__game.v3910 = {
      → AnimationMixer 5클립 컨트롤러. 로드 전·실패 시엔 기존 절차 모델 유지.
    · 인게임 크기는 기존 절차 모델과 같은 키로 맞춘다(스폰 배율이 그 위에 곱해짐):
      랩터 1.55 m · 스테고 2.90 m · 프테라노돈 1.60 m · 티라노 4.20 m · 브라키오 8.05 m
+     · 파라 3.72 m · 안킬로 1.75 m · 스피노 4.34 m · 알로 2.95 m
      (브라키오는 스폰 단계에서 0.78배가 곱해져 최종 6.28 m — 기존과 동일)
    · Attack 클립의 머리 내려찍기 프레임(u≈0.55 = 0.93초)에 게임 피해가 닿도록
      strikeT 를 배속으로 역산한다(트리케 impactT 0.86 과 같은 방식).
@@ -50297,9 +50300,25 @@ var V3914_DINO = {
     runTh: 1.70, runMin: 0.90, runMax: 1.30, deathTs: 1.00, mass: 1.70,
     ready: false, failed: false, err: '', proto: null, clips: [], dims: null,
     retrofitted: 0, info: { tris: 0, bones: 0 }
+  },
+  /* 🦕 v3.9.17 — 스피노사우루스 · 알로사우루스 (Hunyuan3D-2.1 4면 원화 → 5클립 자체 리깅)
+     절차 모델 키에 맞춘다: 스피노 4.34 m · 알로 2.95 m (스폰 배율 0.94~1.06이 곱해진다) */
+  spino: {
+    kind: 'spino', url: './assets/dinos/spino_ai.glb', targetH: 4.34,
+    impact: 0.93, atkTs: 1.50, idleTs: 0.90, walkMin: 0.55, walkMax: 1.00,
+    runTh: 2.10, runMin: 1.00, runMax: 1.55, deathTs: 0.95, mass: 1.70,
+    ready: false, failed: false, err: '', proto: null, clips: [], dims: null,
+    retrofitted: 0, info: { tris: 0, bones: 0 }
+  },
+  allo: {
+    kind: 'allo', url: './assets/dinos/allo_ai.glb', targetH: 2.95,
+    impact: 0.93, atkTs: 1.55, idleTs: 0.95, walkMin: 0.60, walkMax: 1.10,
+    runTh: 2.30, runMin: 1.10, runMax: 1.80, deathTs: 1.00, mass: 1.30,
+    ready: false, failed: false, err: '', proto: null, clips: [], dims: null,
+    retrofitted: 0, info: { tris: 0, bones: 0 }
   }
 };
-var V3914_KINDS = ['raptor', 'stego', 'ptero', 'trex', 'brachio', 'para', 'anky'];
+var V3914_KINDS = ['raptor', 'stego', 'ptero', 'trex', 'brachio', 'para', 'anky', 'spino', 'allo'];
 var V3914_QA = { last: {} };
 var V3914_STARTED = {};
 
