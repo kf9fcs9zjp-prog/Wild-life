@@ -3290,7 +3290,7 @@ body.targeting .toasts{top:calc(env(safe-area-inset-top) + 172px) !important}
       </div>
       <div class="startSaveLine" id="startSaveLine"><span>저장 없음 · 새로 시작해요</span></div>
     </div>
-    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.17 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
+    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.18 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
   </div>
 
   <div class="slotPanel" id="slotPanel">
@@ -4811,7 +4811,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
    · 노출 1.26 — 톤매핑으로 가라앉은 중간톤을 끌어올려 어두컴컴함 방지.
    · 그림자는 PCFSoft — 풀숲에 닿는 접촉 그림자가 부드럽게 퍼진다.
    ========================================================= */
-var LOOK = { exp: 1.10, sunMul: 1.16, hemiMul: 1.22, ambMul: 1.26, fogTint: 0xa8cbe4, fogTintAmt: 0.07 };
+var LOOK = { exp: 1.13, sunMul: 1.16, hemiMul: 1.24, ambMul: 1.30, fogTint: 0xa8cbe4, fogTintAmt: 0.07 };
 if (THREE.ACESFilmicToneMapping !== undefined) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = LOOK.exp;
@@ -4845,6 +4845,12 @@ sun.shadow.radius = 2.2;
 sun.shadow.camera.updateProjectionMatrix();
 scene.add(sun);
 scene.add(sun.target);
+/* 🌥 v3.9.18 — 하늘 채움광(fill). 해가 비스듬히 깔리는 아침·노을에 프롭의 그늘면이
+   새까맣게 죽던 문제(먼 목화·선인장·라벤더가 검게 뭉침)를 반대편 하늘빛으로 막는다.
+   밤에는 달빛 대용으로 세기를 올린다. */
+var fill = new THREE.DirectionalLight(0xc6dcff, 0.16);
+fill.position.set(-46, 40, -30);
+scene.add(fill);
 /* 🌤 v3.5 — 그림자 필터를 부드럽게(접지 그림자) */
 if (THREE.PCFSoftShadowMap !== undefined) renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.needsUpdate = true;
@@ -5851,6 +5857,8 @@ var water, waterAttr, waterX, waterZ, waterAmp, waterMat, sparkle, sparkleMat;
       uSunDir: { value: new THREE.Vector3(0.45, 0.72, 0.35).normalize() },
       uSunCol: { value: new THREE.Color(0xfff0cf) },
       uFoamCol: { value: new THREE.Color(0xf2fbfb) },
+      uShallowCol: { value: new THREE.Color(0x9fe3d8) },   /* v3.9.18 — 얕은 물 청록 */
+      uSkyCol: { value: new THREE.Color(0xbcdcf0) },       /* v3.9.18 — 하늘 반사 */
       uNight: { value: 0 },
       fogColor: { value: new THREE.Color(0xbfc6a9) },
       fogNear: { value: 90 }, fogFar: { value: 235 }
@@ -5871,7 +5879,7 @@ var water, waterAttr, waterX, waterZ, waterAmp, waterMat, sparkle, sparkleMat;
     ].join('\n'),
     fragmentShader: [
       'uniform float uTime; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uFoamCol; uniform float uNight;',
-      'uniform vec3 fogColor; uniform float fogNear; uniform float fogFar;',
+      'uniform vec3 fogColor; uniform float fogNear; uniform float fogFar; uniform vec3 uShallowCol; uniform vec3 uSkyCol;',
       'varying vec3 vCol; varying float vDep; varying vec3 vWPos; varying float vViewDepth;',
       'float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
       'float vnoise(vec2 p){',
@@ -5896,6 +5904,9 @@ var water, waterAttr, waterX, waterZ, waterAmp, waterMat, sparkle, sparkleMat;
       '  float lace = smoothstep(0.68, 0.95, fbm(uv * 1.15 + vec2(uTime * 0.06, -uTime * 0.045)));',
       '  float foam = clamp(foamMask * 0.92 + lace * 0.30, 0.0, 1.0);',
       '  foam *= mix(0.60, 1.0, vDep);',
+      /* v3.9.18 — 물가 라인: 얕은 곳엔 잔잔한 거품 띠를 한 겹 더 */
+      '  float shore = 1.0 - smoothstep(0.015, 0.20, vDep);',
+      '  foam = clamp(foam + shore * (0.34 + 0.30 * w2), 0.0, 1.0);',
       /* 법선을 흔들어 햇빛 반사(스펙큘러)가 부딪히며 반짝이게 */
       '  vec3 nrm = normalize(vec3((w1 - w2) * 1.35, 1.0, (w2 - w1) * 1.35));',
       '  vec3 V = normalize(cameraPosition - vWPos);',
@@ -5903,6 +5914,8 @@ var water, waterAttr, waterX, waterZ, waterAmp, waterMat, sparkle, sparkleMat;
       '  float spec = pow(max(dot(nrm, H), 0.0), 140.0);',
       '  float glint = pow(max(dot(nrm, H), 0.0), 26.0) * 0.22;',
       '  vec3 base = vCol;',
+      '  base = mix(base, uShallowCol, shore * 0.58);',           /* 얕은 물은 맑은 청록 */
+      '  base = mix(base, uSkyCol, 0.10 + 0.12 * (1.0 - vDep));',  /* 하늘색 반사 */
       '  base = mix(base, base * vec3(1.02, 1.10, 1.42), 0.42);',       /* 깊은 쪽 청보라 기운 */
       '  base *= 0.90 + ripple * 0.26;',
       '  base = mix(base, uFoamCol, foam * 0.86);',
@@ -6399,19 +6412,23 @@ var MAT = {
   glassGlow: new THREE.MeshLambertMaterial({ color: 0xffd98a, emissive: 0x7a5210, flatShading: true }),
   rug: new THREE.MeshLambertMaterial({ color: 0xb8563f, flatShading: true }),
   rugB: new THREE.MeshLambertMaterial({ color: 0xd9a06a, flatShading: true }),
-  // one shared vertex-colored material for every baked prop / creature / structure
-  // v2.7 — 결이 있는 표면: 돌·나무·가죽·뼈 모두에 고운 알갱이 + 범프
+  /* 🧱 v3.9.18 — '검은 가시덤불' 수정: 예전엔 여기에 공용 grit 색 텍스처(map)가 물려 있었다.
+     그 텍스처가 한 번이라도 GPU에서 비어 버리면(texture 손실·재업로드 레이스) 샘플이
+     순수 검정이 되어, 이 재질을 쓰는 모든 프롭(목화·선인장·라벤더·마른가지·바위)이
+     새까맣게 뭉쳤다. 색은 이미 정점색(vertexColors)이 다 가지고 있으므로 색 텍스처를
+     빼고 결은 범프맵으로만 남긴다 — 텍스처가 날아가도 색은 살아남는다. */
   prop: (function () {
     var m = new THREE.MeshPhongMaterial({
       color: 0xffffff, vertexColors: true, flatShading: true,
-      map: TEX.grit.map, bumpMap: TEX.grit.bump, bumpScale: 0.012,
+      bumpMap: TEX.grit.bump, bumpScale: 0.016,
+      emissive: 0x0d0c09,
       specular: 0x0a0908, shininess: 2
     });
     m.userData.uvScale = 3.4;
     return m;
   })(),
   // v2.6 — 나무 잎: 부드러운 법선 + 양면(잎 카드) 베이크용
-  leafBake: new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, flatShading: false, side: THREE.DoubleSide }),
+  leafBake: new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, flatShading: false, side: THREE.DoubleSide, emissive: 0x0a0f08 }),
   // v2.4 — 주인공 몸: 정점을 붙여 법선을 부드럽게 만든 베이크용 재질
   /* v2.7 — 주인공 몸: 정점 색 + 피부/옷 미세 결(색·범프) */
   charBody: new THREE.MeshPhongMaterial({
@@ -7431,17 +7448,18 @@ function makeCotton(scale) {
       lf.rotation.set(0.18, a + l, 0.14);
       g.add(lf);
     }
-    for (var b = 0; b < 3; b++) {
-      var bx = Math.cos(a + b * 2.1) * (rr + 0.10);
-      var bz = Math.sin(a + b * 2.1) * (rr + 0.10);
-      var by = h * (0.70 + (b % 2) * 0.15);
+    for (var b = 0; b < 4; b++) {
+      var bx = Math.cos(a + b * 1.7) * (rr + 0.10);
+      var bz = Math.sin(a + b * 1.7) * (rr + 0.10);
+      var by = h * (0.66 + (b % 2) * 0.16);
       var cal = new THREE.Mesh(GEO.ico0, pmat(0x8a7c55));
-      cal.scale.set(0.078, 0.05, 0.078);
-      cal.position.set(bx, by - 0.035, bz);
+      cal.scale.set(0.062, 0.042, 0.062);
+      cal.position.set(bx, by - 0.028, bz);
       g.add(cal);
-      var boll = new THREE.Mesh(GEO.ico1, pmat(0xfdfbf2));
-      boll.scale.setScalar(0.082 + Math.random() * 0.038);
-      boll.position.set(bx, by + 0.03, bz);
+      /* v3.9.18 —솜덩이를 작고 여러 개로: 멀리서 흰 공 뭉치처럼 보이지 않게 */
+      var boll = new THREE.Mesh(GEO.ico1, pmat(b % 3 ? 0xfbf6e9 : 0xf6efdd));
+      boll.scale.setScalar(0.058 + Math.random() * 0.026);
+      boll.position.set(bx, by + 0.026, bz);
       g.add(boll);
     }
   }
@@ -31633,17 +31651,17 @@ function updateCulling(dt) {
 /* ---------------- day / night cycle ---------------- */
 var DAY = { t: 0.36, len: 480, night: 0, acc: 0, pause: false };
 var SKY_KEYS = [
-  { t: 0.00, sun: 0x8ea6e4, si: 0.30, hs: 0x2e4066, hg: 0x16221f, hi: 0.42, ai: 0.09, fog: 0x121e33, fn: 58, ff: 210, top: 0x050b1c, bot: 0x16283f, glow: 0.34, gc: 0x93b4ff, star: 1.00, cloud: 0x3d4c6e, water: 0x93aac8, night: 1.00 },
+  { t: 0.00, sun: 0x8ea6e4, si: 0.30, hs: 0x2e4066, hg: 0x16221f, hi: 0.46, ai: 0.11, fog: 0x121e33, fn: 58, ff: 210, top: 0x080f28, bot: 0x16283f, glow: 0.34, gc: 0x93b4ff, star: 1.00, cloud: 0x3d4c6e, water: 0x93aac8, night: 1.00 },
   { t: 0.20, sun: 0x9fb2e0, si: 0.34, hs: 0x3a4a6c, hg: 0x1d2824, hi: 0.42, ai: 0.09, fog: 0x26364f, fn: 62, ff: 218, top: 0x14213d, bot: 0x34486a, glow: 0.40, gc: 0xa8b8ff, star: 0.72, cloud: 0x4f5f80, water: 0x97add0, night: 0.82 },
   { t: 0.275, sun: 0xffb27a, si: 0.64, hs: 0xa8b6d0, hg: 0x6f5a40, hi: 0.44, ai: 0.08, fog: 0xe8b49a, fn: 66, ff: 232, top: 0x5d86c4, bot: 0xffc79a, glow: 1.00, gc: 0xffa96a, star: 0.05, cloud: 0xffd2b4, water: 0xc6cfd4, night: 0.20 },
   { t: 0.355, sun: 0xffe8c6, si: 0.98, hs: 0xc6dcee, hg: 0x6c6a46, hi: 0.42, ai: 0.10, fog: 0xd2e7f4, fn: 74, ff: 258, top: 0x3b8bd0, bot: 0xd3e9f7, glow: 0.62, gc: 0xffdcaa, star: 0.00, cloud: 0xfdfbf4, water: 0xffffff, night: 0.00 },
   { t: 0.480, sun: 0xfff1d2, si: 1.12, hs: 0xd2e6f6, hg: 0x74754a, hi: 0.42, ai: 0.11, fog: 0xcfe6f4, fn: 78, ff: 266, top: 0x2f7fc9, bot: 0xcfe9f7, glow: 0.56, gc: 0xffe6b4, star: 0.00, cloud: 0xffffff, water: 0xffffff, night: 0.00 },
   { t: 0.575, sun: 0xffeecb, si: 1.05, hs: 0xd6e8f6, hg: 0x767345, hi: 0.42, ai: 0.10, fog: 0xd2e5f1, fn: 76, ff: 262, top: 0x387fc0, bot: 0xd2e6f3, glow: 0.55, gc: 0xffe3b0, star: 0.00, cloud: 0xfffdf6, water: 0xffffff, night: 0.00 },
   { t: 0.680, sun: 0xffdfb0, si: 0.96, hs: 0xdcdcd6, hg: 0x767140, hi: 0.41, ai: 0.09, fog: 0xd9e2e4, fn: 72, ff: 246, top: 0x3f88c6, bot: 0xdbeaf2, glow: 0.66, gc: 0xffd49a, star: 0.00, cloud: 0xfff4e2, water: 0xfff6ea, night: 0.00 },
-  { t: 0.745, sun: 0xff8b45, si: 0.78, hs: 0xd0aeb6, hg: 0x6f5540, hi: 0.41, ai: 0.08, fog: 0xf0b295, fn: 66, ff: 232, top: 0x4a6aa8, bot: 0xff9e78, glow: 1.18, gc: 0xff8438, star: 0.06, cloud: 0xffbe9e, water: 0xe8cbb8, night: 0.14 },
-  { t: 0.805, sun: 0xc08aa8, si: 0.36, hs: 0x5b5a86, hg: 0x3a3242, hi: 0.38, ai: 0.06, fog: 0x7f6a8c, fn: 60, ff: 210, top: 0x2a3160, bot: 0xa5648a, glow: 0.74, gc: 0xd58aa8, star: 0.44, cloud: 0xb98fae, water: 0xa9a4bc, night: 0.48 },
-  { t: 0.885, sun: 0x97ace0, si: 0.32, hs: 0x36486c, hg: 0x1c2626, hi: 0.40, ai: 0.08, fog: 0x18253c, fn: 58, ff: 208, top: 0x060c1e, bot: 0x1d2c46, glow: 0.36, gc: 0x9fb4ff, star: 0.92, cloud: 0x46567a, water: 0x97abca, night: 0.96 },
-  { t: 1.00, sun: 0x8ea6e4, si: 0.30, hs: 0x2e4066, hg: 0x16221f, hi: 0.42, ai: 0.09, fog: 0x121e33, fn: 58, ff: 210, top: 0x050b1c, bot: 0x16283f, glow: 0.34, gc: 0x93b4ff, star: 1.00, cloud: 0x3d4c6e, water: 0x93aac8, night: 1.00 }
+  { t: 0.745, sun: 0xff8b45, si: 0.84, hs: 0xd0aeb6, hg: 0x6f5540, hi: 0.52, ai: 0.13, fog: 0xf0b295, fn: 66, ff: 232, top: 0x4a6aa8, bot: 0xff9e78, glow: 1.18, gc: 0xff8438, star: 0.06, cloud: 0xffbe9e, water: 0xe8cbb8, night: 0.14 },
+  { t: 0.805, sun: 0xc08aa8, si: 0.40, hs: 0x5b5a86, hg: 0x3a3242, hi: 0.46, ai: 0.10, fog: 0x7f6a8c, fn: 60, ff: 210, top: 0x2a3160, bot: 0xa5648a, glow: 0.74, gc: 0xd58aa8, star: 0.44, cloud: 0xb98fae, water: 0xa9a4bc, night: 0.48 },
+  { t: 0.885, sun: 0x97ace0, si: 0.32, hs: 0x36486c, hg: 0x1c2626, hi: 0.44, ai: 0.10, fog: 0x18253c, fn: 58, ff: 208, top: 0x081026, bot: 0x1d2c46, glow: 0.36, gc: 0x9fb4ff, star: 0.92, cloud: 0x46567a, water: 0x97abca, night: 0.96 },
+  { t: 1.00, sun: 0x8ea6e4, si: 0.30, hs: 0x2e4066, hg: 0x16221f, hi: 0.46, ai: 0.11, fog: 0x121e33, fn: 58, ff: 210, top: 0x080f28, bot: 0x16283f, glow: 0.34, gc: 0x93b4ff, star: 1.00, cloud: 0x3d4c6e, water: 0x93aac8, night: 1.00 }
 ];
 var _kA = new THREE.Color(), _kB = new THREE.Color(), _kC = new THREE.Color();
 
@@ -31715,8 +31733,21 @@ function applySky() {
   SUN_OFF.set(46 - 8 * up + 10 * dn, 18 + 50 * up + 26 * dn, 30 + 6 * up - 12 * dn);
   /* 🎮 v3.9.9 — 해 질 녘·해 뜰 녘엔 해가 낮게 깔려 하늘이 길게 물든다 */
   var _dusk = Math.max(0, 1 - Math.abs(DAY.t - 0.745) / 0.055) + Math.max(0, 1 - Math.abs(DAY.t - 0.275) / 0.05);
-  if (_dusk > 0) SUN_OFF.y = Math.max(3.5, SUN_OFF.y - 34 * Math.min(1, _dusk));
+  if (_dusk > 0) SUN_OFF.y = Math.max(10.0, SUN_OFF.y - 34 * Math.min(1, _dusk));
   skyMat.uniforms.sunDir.value.copy(SUN_OFF).normalize();
+  /* 🌥 v3.9.18 — 채움광: 해 반대편 하늘에서 옅게 채운다(낮 0.15 → 밤 0.28 달빛) */
+  if (typeof fill !== 'undefined' && fill) {
+    var _ng = L(k0.night, k1.night);
+    fill.intensity = 0.15 + 0.13 * _ng;
+    _kA.setHex(0xc6dcff); _kB.setHex(0x9db6e8);
+    fill.color.copy(_kA).lerp(_kB, _ng);
+    fill.position.set(-SUN_OFF.x, Math.max(18, SUN_OFF.y * 0.6), -SUN_OFF.z);
+  }
+  /* 🌊 v3.9.18 — 물이 하늘을 옅게 반사하도록 하늘색을 넘긴다 */
+  if (waterMat && waterMat.uniforms && waterMat.uniforms.uSkyCol) {
+    _kA.setHex(k0.top); _kB.setHex(k1.top); _kA.lerp(_kB, f);
+    waterMat.uniforms.uSkyCol.value.copy(_kA);
+  }
 }
 
 function updateDayNight(dt) {
@@ -41699,6 +41730,24 @@ if (window.__game) {
     }, false);
     cv.addEventListener('webglcontextrestored', function () {
       try { r.setSize(window.innerWidth, window.innerHeight); } catch (e) { }
+      /* 🧱 v3.9.18 — 컨텍스트가 돌아오면 텍스처를 전부 다시 올린다.
+         복구 후 공용 텍스처(그릿·아틀라스)가 검게 샘플되어 프롭이 시커멓게 뭉치던
+         '검은 가시덤불' 증상의 직접 원인이라, 복구 즉시 재업로드를 강제한다. */
+      try {
+        var _seenT = {};
+        scene.traverse(function (o) {
+          if (!o.material) return;
+          var list = Array.isArray(o.material) ? o.material : [o.material];
+          for (var i = 0; i < list.length; i++) {
+            var m = list[i];
+            if (!m) continue;
+            m.needsUpdate = true;
+            if (m.map && !_seenT[m.map.uuid]) { _seenT[m.map.uuid] = 1; m.map.needsUpdate = true; }
+            if (m.bumpMap && !_seenT[m.bumpMap.uuid]) { _seenT[m.bumpMap.uuid] = 1; m.bumpMap.needsUpdate = true; }
+          }
+        });
+        r.shadowMap.needsUpdate = true;
+      } catch (e3) { }
       try { toast('✅ 화면 복구 완료', 'good'); } catch (e2) { }
     }, false);
   } catch (e) { }
@@ -45625,7 +45674,7 @@ try {
 (function () {
   var f = $id('startFoot');
   if (!f) return;
-  f.innerHTML = 'WILD LIFE · v3.9.17 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
+  f.innerHTML = 'WILD LIFE · v3.9.18 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
 })();
 
 /* ── 8) 검수 API ─────────────────────────────────────────────── */
@@ -49689,6 +49738,10 @@ var V3912_GRADE = {
     '  s = mix(vec3(l), s, uSat);',
     '  s += vec3(0.016, 0.013, 0.004) * smoothstep(0.28, 1.0, l) * uWarm;',
     '  s += uLift;                                  /* 전체를 살짝 들어 명암 대비를 낮춘다 */',
+    /* 🖌 v3.9.18 — 은은한 대비 + 비네트: 가장자리를 살짝 가라앉혀 시선을 가운데로 모은다 */
+    '  s = mix(vec3(0.5), s, 1.035);',
+    '  float vig = smoothstep(1.02, 0.30, length((vUv - vec2(0.5, 0.5)) * vec2(1.02, 0.82)));',
+    '  s *= mix(0.88, 1.0, vig);',
     '  gl_FragColor = vec4(clamp(s, 0.0, 1.0), c.a);',
     '}'
   ].join('\n')
@@ -50316,9 +50369,25 @@ var V3914_DINO = {
     runTh: 2.30, runMin: 1.10, runMax: 1.80, deathTs: 1.00, mass: 1.30,
     ready: false, failed: false, err: '', proto: null, clips: [], dims: null,
     retrofitted: 0, info: { tris: 0, bones: 0 }
+  },
+  /* 🦕 v3.9.18 — 딜로포사우루스 · 카르노타우루스 (Hunyuan3D-2.1 4면 원화 → 5클립 자체 리깅)
+     절차 모델 체급에 맞춘다: 딜로 2.55 m · 카르노 3.20 m (스폰 배율 0.94~1.06이 곱해진다) */
+  dilo: {
+    kind: 'dilo', url: './assets/dinos/dilo_ai.glb', targetH: 2.55,
+    impact: 0.93, atkTs: 1.50, idleTs: 0.95, walkMin: 0.60, walkMax: 1.10,
+    runTh: 2.25, runMin: 1.05, runMax: 1.75, deathTs: 1.00, mass: 0.80,
+    ready: false, failed: false, err: '', proto: null, clips: [], dims: null,
+    retrofitted: 0, info: { tris: 0, bones: 0 }
+  },
+  carno: {
+    kind: 'carno', url: './assets/dinos/carno_ai.glb', targetH: 3.20,
+    impact: 0.93, atkTs: 1.55, idleTs: 0.90, walkMin: 0.55, walkMax: 1.02,
+    runTh: 2.20, runMin: 1.05, runMax: 1.60, deathTs: 0.95, mass: 1.05,
+    ready: false, failed: false, err: '', proto: null, clips: [], dims: null,
+    retrofitted: 0, info: { tris: 0, bones: 0 }
   }
 };
-var V3914_KINDS = ['raptor', 'stego', 'ptero', 'trex', 'brachio', 'para', 'anky', 'spino', 'allo'];
+var V3914_KINDS = ['raptor', 'stego', 'ptero', 'trex', 'brachio', 'para', 'anky', 'spino', 'allo', 'dilo', 'carno'];
 var V3914_QA = { last: {} };
 var V3914_STARTED = {};
 
