@@ -3290,7 +3290,7 @@ body.targeting .toasts{top:calc(env(safe-area-inset-top) + 172px) !important}
       </div>
       <div class="startSaveLine" id="startSaveLine"><span>저장 없음 · 새로 시작해요</span></div>
     </div>
-    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.15 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
+    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.16 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
   </div>
 
   <div class="slotPanel" id="slotPanel">
@@ -35889,7 +35889,7 @@ function ccWire() {
    · 남캐(m)는 기존 hero.glb + 절차 두상 경로 그대로.
    ========================================================================== */
 var V398 = {
-  ver: '3.9.15',
+  ver: '3.9.16',
   on: true,
   /* 🦊 v3.9.15 — v3.9.14 의 새 여캐 v8 은 두상·표정이 마음에 안 든다며 반려("미안 캐릭터는 원래께 낫다 ..ㅋㅋ").
      v3.9.8~v3.9.13 의 사막여우 귀 여캐(hero_female_ai.glb)로 되돌린다.
@@ -45625,7 +45625,7 @@ try {
 (function () {
   var f = $id('startFoot');
   if (!f) return;
-  f.innerHTML = 'WILD LIFE · v3.9.15 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
+  f.innerHTML = 'WILD LIFE · v3.9.16 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
 })();
 
 /* ── 8) 검수 API ─────────────────────────────────────────────── */
@@ -50227,6 +50227,9 @@ window.__game.v3910 = {
 /* ==========================================================================
    🦖 WILD LIFE v3.9.14 — AI 3D 공룡 5종
      (랩터 · 스테고사우루스 · 프테라노돈 · 티라노사우루스 · 브라키오사우루스)
+     + v3.9.16 — 파라사우롤로푸스 · 안킬로사우루스 2종 추가(총 7종).
+     신규 2종은 Death 가 요 회전으로 가라앉던 구판 대신 **옆으로 넘어지는** 클립이고,
+     지면 접지 클램프를 반복 수렴시켜 발이 바닥을 뚫지 않는다.
    --------------------------------------------------------------------------
    · 에셋: work/dinos_ai3d/{raptor,stego,ptero,trex,brachio}_rig.glb
      Hunyuan3D-2.1 정식 AI 텍스처 + 자체 리깅.
@@ -50278,9 +50281,25 @@ var V3914_DINO = {
     runTh: 1.60, runMin: 0.90, runMax: 1.25, deathTs: 0.85, mass: 5.00,
     ready: false, failed: false, err: '', proto: null, clips: [], dims: null,
     retrofitted: 0, info: { tris: 0, bones: 0 }
+  },
+  /* 🦕 v3.9.16 — 파라사우롤로푸스 · 안킬로사우루스 (Hunyuan3D-2.1 4면 원화 → 5클립 자체 리깅)
+     절차 모델 키에 그대로 맞춘다: 파라 3.72 m · 안킬로 1.75 m (스폰 배율 1.24가 곱해져 2.17 m) */
+  para: {
+    kind: 'para', url: './assets/dinos/para_ai.glb', targetH: 3.72,
+    impact: 0.93, atkTs: 1.55, idleTs: 0.95, walkMin: 0.58, walkMax: 1.05,
+    runTh: 2.05, runMin: 1.00, runMax: 1.55, deathTs: 1.00, mass: 1.30,
+    ready: false, failed: false, err: '', proto: null, clips: [], dims: null,
+    retrofitted: 0, info: { tris: 0, bones: 0 }
+  },
+  anky: {
+    kind: 'anky', url: './assets/dinos/anky_ai.glb', targetH: 1.75,
+    impact: 0.93, atkTs: 1.60, idleTs: 0.90, walkMin: 0.52, walkMax: 0.95,
+    runTh: 1.70, runMin: 0.90, runMax: 1.30, deathTs: 1.00, mass: 1.70,
+    ready: false, failed: false, err: '', proto: null, clips: [], dims: null,
+    retrofitted: 0, info: { tris: 0, bones: 0 }
   }
 };
-var V3914_KINDS = ['raptor', 'stego', 'ptero', 'trex', 'brachio'];
+var V3914_KINDS = ['raptor', 'stego', 'ptero', 'trex', 'brachio', 'para', 'anky'];
 var V3914_QA = { last: {} };
 var V3914_STARTED = {};
 
@@ -50478,7 +50497,17 @@ function v3914Clip(g, name, fade) {
   if (!next) return false;
   if (g.cur === name) return true;
   var prev = g.acts[g.cur];
-  next.reset();
+  /* 🦶 v3.9.16 — 보행 위상 동기(Walk↔Run): 새 클립을 늘 0초에서 시작하면 걸음 주기가 튀어
+     발이 순간 멈췄다 다시 나가는 팝이 보인다. 이전 클립의 진행도에서 갈아타 자연스럽게 잇는다. */
+  var cyc = (name === 'Walk' || name === 'Run');
+  if (cyc && prev && (g.cur === 'Walk' || g.cur === 'Run') && prev.getClip && next.getClip) {
+    var pd = prev.getClip().duration || 1, nd = next.getClip().duration || 1;
+    var ph = (((prev.time % pd) + pd) % pd) / pd;
+    next.reset();
+    next.time = ph * nd;
+  } else {
+    next.reset();
+  }
   next.enabled = true;
   next.setLoop(name === 'Death' ? THREE.LoopOnce : THREE.LoopRepeat, name === 'Death' ? 1 : Infinity);
   next.clampWhenFinished = (name === 'Death');
