@@ -3290,7 +3290,7 @@ body.targeting .toasts{top:calc(env(safe-area-inset-top) + 172px) !important}
       </div>
       <div class="startSaveLine" id="startSaveLine"><span>저장 없음 · 새로 시작해요</span></div>
     </div>
-    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.18 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
+    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.19 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
   </div>
 
   <div class="slotPanel" id="slotPanel">
@@ -6427,6 +6427,18 @@ var MAT = {
     m.userData.uvScale = 3.4;
     return m;
   })(),
+  /* 🧵 v3.9.19 — 부드러운 프롭(목화 솜). MAT.prop 은 flatShading 이라 매끈한 구도
+     삼각형 면으로 갈라져 '각진 흰 돌'처럼 보였다 → 법선을 살린 변형을 따로 둔다. */
+  propSoft: (function () {
+    var m = new THREE.MeshPhongMaterial({
+      color: 0xffffff, vertexColors: true, flatShading: false,
+      bumpMap: TEX.grit.bump, bumpScale: 0.006,
+      emissive: 0x14120d,
+      specular: 0x0a0908, shininess: 2
+    });
+    m.userData.uvScale = 3.4;
+    return m;
+  })(),
   // v2.6 — 나무 잎: 부드러운 법선 + 양면(잎 카드) 베이크용
   leafBake: new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, flatShading: false, side: THREE.DoubleSide, emissive: 0x0a0f08 }),
   // v2.4 — 주인공 몸: 정점을 붙여 법선을 부드럽게 만든 베이크용 재질
@@ -6512,6 +6524,7 @@ var GEO = {
   branch: new THREE.CylinderGeometry(0.055, 0.13, 1.25, 5),
   rootFlare: new THREE.ConeGeometry(0.62, 0.55, 7),
   leafBit: new THREE.IcosahedronGeometry(1, 0),
+  boll: new THREE.SphereGeometry(1, 14, 10),   /* v3.9.19 — 목화 솜덩이용 매끈한 구(球) */
   palmTop: new THREE.ConeGeometry(0.30, 0.5, 6),
   flowerStem: new THREE.CylinderGeometry(0.025, 0.03, 0.42, 4),
   flowerLeaf: new THREE.IcosahedronGeometry(1, 0),
@@ -7457,13 +7470,25 @@ function makeCotton(scale) {
       cal.position.set(bx, by - 0.028, bz);
       g.add(cal);
       /* v3.9.18 —솜덩이를 작고 여러 개로: 멀리서 흰 공 뭉치처럼 보이지 않게 */
-      var boll = new THREE.Mesh(GEO.ico1, pmat(b % 3 ? 0xfbf6e9 : 0xf6efdd));
-      boll.scale.setScalar(0.058 + Math.random() * 0.026);
-      boll.position.set(bx, by + 0.026, bz);
-      g.add(boll);
+      /* 🧵 v3.9.19 — 솜덩이: 저폴리 ico1 이 '각진 흰 돌'로 보이던 문제.
+         매끈한 구 3로브를 작게 겹쳐 솜뭉치의 울퉁불퉁한 윤곽과 크림 톤 변화를 준다. */
+      for (var lo = 0; lo < 3; lo++) {
+        var la = a + b * 1.7 + lo * 2.1;
+        var bs = 0.049 + Math.random() * 0.019;
+        var boll = new THREE.Mesh(GEO.boll, pmat(lo === 1 ? 0xf4ecda : (lo === 2 ? 0xfffcf5 : 0xfcf6e8)));
+        boll.scale.set(bs * 1.08, bs * 0.92, bs * 1.04);
+        boll.position.set(bx + Math.cos(la) * 0.030, by + 0.030 + (lo === 2 ? 0.027 : 0), bz + Math.sin(la) * 0.030);
+        boll.rotation.set(Math.random() * 0.6, Math.random() * TAU, Math.random() * 0.6);
+        g.add(boll);
+      }
     }
   }
-  return propMesh(g, scale, false);
+  /* 솜은 부드러운 음영이 생명 — flattenGroup 을 smooth 로(정점 법선 평균) */
+  var m = flattenGroup(g, null, MAT.propSoft, false, true);
+  if (!m) return g;
+  g.remove(m);
+  if (scale) m.scale.setScalar(scale);
+  return m;
 }
 
 /* 🍍 파인애플 */
@@ -45674,7 +45699,7 @@ try {
 (function () {
   var f = $id('startFoot');
   if (!f) return;
-  f.innerHTML = 'WILD LIFE · v3.9.18 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
+  f.innerHTML = 'WILD LIFE · v3.9.19 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
 })();
 
 /* ── 8) 검수 API ─────────────────────────────────────────────── */
@@ -50297,6 +50322,7 @@ window.__game.v3910 = {
    · 인게임 크기는 기존 절차 모델과 같은 키로 맞춘다(스폰 배율이 그 위에 곱해짐):
      랩터 1.55 m · 스테고 2.90 m · 프테라노돈 1.60 m · 티라노 4.20 m · 브라키오 8.05 m
      · 파라 3.72 m · 안킬로 1.75 m · 스피노 4.34 m · 알로 2.95 m
+     · 파키 1.75 m · 콤프 0.80 m (v3.9.19 — 공룡 15종 전 종 AI 3D)
      (브라키오는 스폰 단계에서 0.78배가 곱해져 최종 6.28 m — 기존과 동일)
    · Attack 클립의 머리 내려찍기 프레임(u≈0.55 = 0.93초)에 게임 피해가 닿도록
      strikeT 를 배속으로 역산한다(트리케 impactT 0.86 과 같은 방식).
@@ -50386,9 +50412,26 @@ var V3914_DINO = {
     runTh: 2.20, runMin: 1.05, runMax: 1.60, deathTs: 0.95, mass: 1.05,
     ready: false, failed: false, err: '', proto: null, clips: [], dims: null,
     retrofitted: 0, info: { tris: 0, bones: 0 }
+  },
+  /* 🦖 v3.9.19 — 파키케팔로사우루스 · 콤프소그나투스 (마지막 절차 모델 2종 · 공룡 전 종 3D화 완료)
+     Hunyuan3D-2.1 4면 원화 → 5클립 자체 리깅 + 기하학적 다리 웨이트(좌우 대칭)
+     절차 모델 키에 맞춘다: 파키 1.75 m · 콤프 0.80 m (콤프는 스폰 배율 0.85~1.15가 곱해진다) */
+  pachy: {
+    kind: 'pachy', url: './assets/dinos/pachy_ai.glb', targetH: 1.75,
+    impact: 0.93, atkTs: 1.55, idleTs: 0.92, walkMin: 0.58, walkMax: 1.05,
+    runTh: 2.10, runMin: 1.00, runMax: 1.55, deathTs: 1.00, mass: 1.20,
+    ready: false, failed: false, err: '', proto: null, clips: [], dims: null,
+    retrofitted: 0, info: { tris: 0, bones: 0 }
+  },
+  compy: {
+    kind: 'compy', url: './assets/dinos/compy_ai.glb', targetH: 0.80,
+    impact: 0.93, atkTs: 1.75, idleTs: 1.15, walkMin: 0.72, walkMax: 1.30,
+    runTh: 2.30, runMin: 1.25, runMax: 2.00, deathTs: 1.05, mass: 0.26,
+    ready: false, failed: false, err: '', proto: null, clips: [], dims: null,
+    retrofitted: 0, info: { tris: 0, bones: 0 }
   }
 };
-var V3914_KINDS = ['raptor', 'stego', 'ptero', 'trex', 'brachio', 'para', 'anky', 'spino', 'allo', 'dilo', 'carno'];
+var V3914_KINDS = ['raptor', 'stego', 'ptero', 'trex', 'brachio', 'para', 'anky', 'spino', 'allo', 'dilo', 'carno', 'pachy', 'compy'];
 var V3914_QA = { last: {} };
 var V3914_STARTED = {};
 
