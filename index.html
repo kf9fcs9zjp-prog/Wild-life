@@ -48727,9 +48727,10 @@ function v3910GroundInstall() {
           'float _patch = _mk.b;',
           'float _moss = _mk.g * _gw;',
           '_lawn = mix(_lawn, uLawnMid, (1.0 - _f) * 0.14);',
-          '_lawn *= mix(vec3(1.0), vec3(1.030, 1.010, 0.970), _patch * _gw);',
-          '_lawn = mix(_lawn, _lawn * vec3(0.962, 1.005, 0.935), _moss * 0.22);',
-          '_lawn *= 0.994 + 0.012 * _n2;',
+          /* 🖌 v3.9.18 — 큰 얼룩(수채화 마른 자리/젖은 자리)을 조금 더 드러낸다 */
+          '_lawn *= mix(vec3(1.0), vec3(1.052, 1.018, 0.940), _patch * _gw);',
+          '_lawn = mix(_lawn, _lawn * vec3(0.948, 1.012, 0.918), _moss * 0.30);',
+          '_lawn *= 0.986 + 0.028 * _n2;',
           '_lawn *= 0.990 + 0.020 * smoothstep(0.30, 0.85, _n1 * 0.5 + _det * 0.5);',
           'vec4 texelColor = vec4(_lawn, 1.0) * wmx.x;',
           'texelColor += cB * wmx.y;',
