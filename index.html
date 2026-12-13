@@ -3290,7 +3290,7 @@ body.targeting .toasts{top:calc(env(safe-area-inset-top) + 172px) !important}
       </div>
       <div class="startSaveLine" id="startSaveLine"><span>저장 없음 · 새로 시작해요</span></div>
     </div>
-    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.22 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
+    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.23 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
   </div>
 
   <div class="slotPanel" id="slotPanel">
@@ -45699,7 +45699,7 @@ try {
 (function () {
   var f = $id('startFoot');
   if (!f) return;
-  f.innerHTML = 'WILD LIFE · v3.9.22 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
+  f.innerHTML = 'WILD LIFE · v3.9.23 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
 })();
 
 /* ── 8) 검수 API ─────────────────────────────────────────────── */
@@ -52206,6 +52206,292 @@ window.__game.v3922 = {
   washTex: function () { return V3922.tex.wash && V3922.tex.wash.image ? V3922.tex.wash.image.toDataURL('image/png') : ''; },
   brushTex: function () { return V3922.tex.brush && V3922.tex.brush.image ? V3922.tex.brush.image.toDataURL('image/png') : ''; },
   speckTex: function () { return V3922.tex.speck && V3922.tex.speck.image ? V3922.tex.speck.image.toDataURL('image/png') : ''; }
+};
+
+/* ==========================================================================
+   🗡 v3.9.23 — 손 도구 나머지 4종(돌칼·돌낫·맹수 뼈칼·맹수 뼈창) + 베틀 GLB
+   --------------------------------------------------------------------------
+   v3.9.21 에서 확인된 문제: MAT.toolBake 로 구운 절차 도구는 인게임(Linear 출력)
+   에서 텍스처가 죽어 돌낫·뼈창은 새까맣게, 돌칼·뼈칼은 새하얀 뭉치로 보였다.
+   이번 회차에 남은 4종을 전부 GLB 로 바꾼다.
+
+   · assets/props/stoneKnife_ai.glb  0.62 m · 6k tri · 512² (그립이 원점)
+   · assets/props/stoneSickle_ai.glb 0.78 m · 6k tri · 512²
+   · assets/props/boneKnife_ai.glb   0.82 m · 6k tri · 512²
+   · assets/props/boneSpear_ai.glb   1.95 m · 5k tri · 512²
+   · assets/props/loom_ai.glb  1.38 × 0.91 × 1.34 m · 16k tri · 1024²  (베틀)
+     절차 베틀 메시는 지우지 않고 visible=false 로 남겨 GLB 실패 시 폴백.
+   ========================================================================== */
+var V3923 = {
+  ver: '3.9.23', on: true, err: [], t: {},
+  stoneKnife: null, stoneSickle: null, boneKnife: null, boneSpear: null, loom: null,
+  /* 플레이어 손 그룹 이름 → GLB 키 */
+  map: { knife: 'stoneKnife', sickle: 'stoneSickle', boneKnife: 'boneKnife', boneSpear: 'boneSpear' },
+  /* 손에 쥐었을 때 자세 — 플레이어 그룹 이름 → {yaw, tiltX(도), scale} */
+  /* align:true 면 +Y 를 월드 수직으로(활·곡괭이 방식). 절차 도구는 +Y 가 날 방향이라
+     손 그룹의 기존 쥐기 자세를 그대로 상속하는 identity 가 같은 규약이 된다. */
+  cfg: {
+    knife: { align: false, rx: 0, ry: 0, rz: 0, scale: 1.0 },
+    sickle: { align: false, rx: 335, ry: 0, rz: 50, scale: 0.68 },
+    boneKnife: { align: false, rx: 0, ry: 0, rz: 0, scale: 0.85 },
+    boneSpear: { align: false, rx: 0, ry: 0, rz: 0, scale: 0.92 }
+  },
+  loomRotY: 0
+};
+
+function v3923Prep(root) {
+  root.traverse(function (o) {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+    var list = Array.isArray(o.material) ? o.material : [o.material];
+    for (var i = 0; i < list.length; i++) {
+      var m = list[i];
+      if (!m) continue;
+      if (!m.userData._v3923) {
+        var c = m.clone(); c.userData._v3923 = 1;
+        if (Array.isArray(o.material)) o.material[i] = c; else o.material = c;
+        m = c;
+      }
+      if (m.metalness !== undefined) m.metalness = 0;
+      if (m.roughness !== undefined) m.roughness = 0.88;
+      if (m.map) {
+        if (THREE.LinearEncoding !== undefined) m.map.encoding = THREE.LinearEncoding;
+        m.map.anisotropy = 4; m.map.needsUpdate = true;
+      }
+      m.needsUpdate = true;
+    }
+  });
+  return root;
+}
+function v3923Load(key, url) {
+  if (typeof THREE === 'undefined' || !THREE.GLTFLoader) { V3923.err.push('no-loader'); return; }
+  var t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  new THREE.GLTFLoader().load(url,
+    function (g) {
+      var s = g.scene || (g.scenes && g.scenes[0]);
+      if (!s) { V3923.err.push(key + ':empty'); return; }
+      V3923[key] = v3923Prep(s);
+      V3923.t[key] = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
+      if (V3923.afterLoad) V3923.afterLoad(key);
+    },
+    undefined,
+    function (e) { V3923.err.push(key + ':' + (e && e.message ? e.message : e)); });
+}
+
+/* ── ① 손 도구 4종 ─────────────────────────────────────────────────── */
+function v3923SwapTool(key) {
+  var g = player && player[key];
+  var src = V3923[V3923.map[key] || key];
+  if (!g || !src) return false;
+  if (g.userData.prop3d) return true;
+  var inst = src.clone(true);
+  inst.name = key + 'GLB';
+  /* 절차 도구 메시는 v391 refreshTool 이 traverse 로 다시 켜 버리므로 '숨김'이 아니라
+     그룹에서 떼어 내고 userData.proc 에 보관한다(폴백·복구용) */
+  g.userData.proc = g.children.slice();
+  while (g.children.length) g.remove(g.children[0]);
+  g.add(inst);
+  g.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
+  g.userData.prop3d = inst;
+  return true;
+}
+/* 손 소켓 정렬(v3921 과 같은 규약) + 도구별 기울기 */
+function v3923Align(key) {
+  var g = player && player[key];
+  if (!g || !g.userData.prop3d) return false;
+  var c = V3923.cfg[key] || { align: false, rx: 0, ry: 0, rz: 0, scale: 1 };
+  var inst = g.userData.prop3d;
+  var D = Math.PI / 180;
+  if (c.align) {
+    /* 손 소켓 정렬(v3921 규약) — 도구 로컬 +Y 를 월드 수직으로 */
+    var pq = new THREE.Quaternion();
+    g.updateWorldMatrix(true, false);
+    g.getWorldQuaternion(pq);
+    var q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (c.yaw || 0) * D);
+    inst.quaternion.copy(pq.invert().multiply(q));
+    if (c.tiltX) inst.rotateX(c.tiltX * D);
+  } else {
+    inst.quaternion.setFromEuler(new THREE.Euler((c.rx || 0) * D, (c.ry || 0) * D, (c.rz || 0) * D, 'XYZ'));
+  }
+  inst.scale.setScalar(c.scale === undefined ? 1 : c.scale);
+  return true;
+}
+function v3923Tools() {
+  var out = {};
+  ['knife', 'sickle', 'boneKnife', 'boneSpear'].forEach(function (k) { out[k] = v3923SwapTool(k); });
+  try { if (typeof refreshTool === 'function') refreshTool(); } catch (e) { }
+  return out;
+}
+/* ── ①-b 철제 활 — v3921 이 만든 나무 활 GLB 를 어두운 금속 톤으로 재사용.
+   철제 활도 MAT.toolBake 로 구워져 인게임에서 새까맣게 나오던 항목이다. */
+function v3923IronBow() {
+  var g = player && player.ironBow;
+  if (!g || !V3921.bow || g.userData.prop3d) return false;
+  var inst = V3921.bow.clone(true);
+  inst.traverse(function (o) {
+    if (!o.isMesh) return;
+    var list = Array.isArray(o.material) ? o.material : [o.material];
+    for (var i = 0; i < list.length; i++) {
+      var m = list[i];
+      if (!m) continue;
+      var c = m.clone(); c.userData._v3923 = 1;
+      if (c.color) c.color.setRGB(0.46, 0.49, 0.52);
+      if (c.metalness !== undefined) c.metalness = 0;
+      if (c.roughness !== undefined) c.roughness = 0.55;
+      if (Array.isArray(o.material)) o.material[i] = c; else o.material = c;
+    }
+  });
+  g.userData.proc = g.children.slice();
+  while (g.children.length) g.remove(g.children[0]);
+  g.add(inst);
+  g.userData.prop3d = inst;
+  return true;
+}
+function v3923IronBowPose() {
+  var g = player && player.ironBow;
+  if (!g || !g.visible || !g.userData.prop3d) return;
+  v3921Align('ironBow', 0);
+  g.userData.prop3d.scale.set(2.2, 1.0, 1.0);
+}
+/* 장착·모션마다 지금 포즈에서 다시 세운다 */
+var _v3923RefreshTool = refreshTool;
+refreshTool = function () {
+  _v3923RefreshTool();
+  try {
+    ['knife', 'sickle', 'boneKnife', 'boneSpear'].forEach(function (k) {
+      if (player[k] && player[k].visible && player[k].userData.prop3d) v3923Align(k);
+    });
+    try { v3923IronBow(); v3923IronBowPose(); } catch (e) { }
+  } catch (e) { }
+};
+var _v3923MountGear = heroMountGear;
+heroMountGear = function (root) {
+  _v3923MountGear(root);
+  try {
+    ['knife', 'sickle', 'boneKnife', 'boneSpear'].forEach(function (k) {
+      if (player[k] && player[k].visible && player[k].userData.prop3d) v3923Align(k);
+    });
+    v3923IronBowPose();
+  } catch (e) { V3923.err.push('align:' + e.message); }
+};
+
+/* ── ② 베틀 — 절차 메시 숨기고 GLB 얹기 ────────────────────────────── */
+function v3923AttachLoom(g) {
+  if (!g || !V3923.loom) return null;
+  if (!g.userData) g.userData = {};
+  if (g.userData.prop3d) return g.userData.prop3d;
+  var inst = V3923.loom.clone(true);
+  inst.rotation.set(0, V3923.loomRotY || 0, 0);
+  inst.name = 'loomGLB';
+  var kids = g.children.slice();
+  g.add(inst);
+  for (var i = 0; i < kids.length; i++) {
+    var o = kids[i];
+    if (o === inst) continue;
+    if (o.isMesh || o.isGroup) o.visible = false;
+  }
+  g.userData.prop3d = inst;
+  return inst;
+}
+function v3923FacilityAll() {
+  if (typeof structures === 'undefined') return { loom: 0 };
+  var n = { loom: 0 };
+  function tryOne(st) {
+    if (!st || !st.group) return;
+    if (st.type === 'loom' && v3923AttachLoom(st.group)) n.loom++;
+  }
+  for (var i = 0; i < structures.length; i++) tryOne(structures[i]);
+  if (typeof STRUCTS === 'object' && STRUCTS) {
+    for (var k in STRUCTS) {
+      var arr = STRUCTS[k] || [];
+      for (var j = 0; j < arr.length; j++) tryOne(arr[j]);
+    }
+  }
+  return n;
+}
+var _v3923MakeLoom = makeLoom;
+makeLoom = function () {
+  var g = _v3923MakeLoom();
+  try { v3923AttachLoom(g); } catch (e) { V3923.err.push('loom:' + e.message); }
+  return g;
+};
+if (typeof STRUCT_DEF !== 'undefined' && STRUCT_DEF.loom) STRUCT_DEF.loom.make = makeLoom;
+
+V3923.afterLoad = function (key) {
+  try {
+    if (key === 'loom') v3923FacilityAll();
+    else { v3923Tools(); try { v3923IronBow(); } catch (e) { } }
+  } catch (e) { V3923.err.push('after:' + e.message); }
+};
+
+/* ── ③ 프리로드 ────────────────────────────────────────────────────── */
+setTimeout(function () {
+  v3923Load('stoneKnife', './assets/props/stoneKnife_ai.glb');
+  setTimeout(function () { v3923Load('stoneSickle', './assets/props/stoneSickle_ai.glb'); }, 360);
+  setTimeout(function () { v3923Load('boneKnife', './assets/props/boneKnife_ai.glb'); }, 720);
+  setTimeout(function () { v3923Load('boneSpear', './assets/props/boneSpear_ai.glb'); }, 1080);
+  setTimeout(function () { v3923Load('loom', './assets/props/loom_ai.glb'); }, 1460);
+}, 1700);
+
+/* ── ④ 검수 API ────────────────────────────────────────────────────── */
+window.__game = window.__game || {};
+window.__game.v3923 = {
+  info: function () {
+    function d(o) { if (!o) return null; var b = new THREE.Box3().setFromObject(o); var s = b.getSize(new THREE.Vector3()); return [+s.x.toFixed(3), +s.y.toFixed(3), +s.z.toFixed(3)]; }
+    var hand = {};
+    ['knife', 'sickle', 'boneKnife', 'boneSpear'].forEach(function (k) {
+      hand[k] = {
+        vis: !!(player[k] && player[k].visible), glb: !!(player[k] && player[k].userData && player[k].userData.prop3d),
+        box: (player[k] && player[k].visible) ? d(player[k]) : null
+      };
+    });
+    var looms = 0;
+    if (typeof structures !== 'undefined') for (var i = 0; i < structures.length; i++) {
+      var st = structures[i];
+      if (st && st.type === 'loom' && st.group && st.group.userData && st.group.userData.prop3d) looms++;
+    }
+    return {
+      ver: V3923.ver, err: V3923.err.slice(0, 6), ms: V3923.t,
+      loaded: { stoneKnife: !!V3923.stoneKnife, stoneSickle: !!V3923.stoneSickle, boneKnife: !!V3923.boneKnife, boneSpear: !!V3923.boneSpear, loom: !!V3923.loom },
+      box: { stoneKnife: d(V3923.stoneKnife), stoneSickle: d(V3923.stoneSickle), boneKnife: d(V3923.boneKnife), boneSpear: d(V3923.boneSpear), loom: d(V3923.loom) },
+      hand: hand, loomsPlaced: looms,
+      ironBow: !!(player && player.ironBow && player.ironBow.userData && player.ironBow.userData.prop3d),
+      wep: (typeof equippedWeapon === 'function' ? equippedWeapon() : null)
+    };
+  },
+  equip: function (id) {
+    try {
+      if (id) { S.inv[id] = Math.max(1, S.inv[id] || 0); S.tools[id] = true; }
+      S.equip.weapon = id;
+      if (typeof refreshTool === 'function') refreshTool();
+      return equippedWeapon();
+    } catch (e) { return 'err:' + e.message; }
+  },
+  /* 자세 튜닝 — yaw·기울기·배율 */
+  set: function (key, rx, ry, rz, scale) {
+    var c = V3923.cfg[key]; if (!c) return 'none';
+    if (rx !== undefined && rx !== null) c.rx = rx;
+    if (ry !== undefined && ry !== null) c.ry = ry;
+    if (rz !== undefined && rz !== null) c.rz = rz;
+    if (scale !== undefined && scale !== null) c.scale = scale;
+    v3923Align(key);
+    return c;
+  },
+  swapAll: function () { return v3923Tools(); },
+  loomRot: function (deg) { V3923.loomRotY = (deg || 0) * Math.PI / 180; v3923FacilityAll(); return deg; },
+  placeLoom: function (dx, dz) {
+    var x = player.pos.x + (dx === undefined ? 2.0 : dx), z = player.pos.z + (dz === undefined ? 1.4 : dz);
+    var st = placeStructure('loom', x, z, 0);
+    return st ? { x: +st.x.toFixed(2), z: +st.z.toFixed(2), glb: !!(st.group && st.group.userData && st.group.userData.prop3d) } : null;
+  },
+  /* 손에 든 GLB 의 월드 Y축 방향(정렬 확인용) */
+  axis: function (key) {
+    var g = player && player[key]; if (!g || !g.userData.prop3d) return 'none';
+    g.updateMatrixWorld(true);
+    var e = g.userData.prop3d.matrixWorld.elements;
+    var L = Math.hypot(e[4], e[5], e[6]) || 1;
+    return { y: [+(e[4] / L).toFixed(2), +(e[5] / L).toFixed(2), +(e[6] / L).toFixed(2)] };
+  }
 };
 
 /* @@/V394JS@@ */
