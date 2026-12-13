@@ -53503,7 +53503,7 @@ heroFrame = function (dt) {
 };
 
 /* ── 6b) 풀포기 모양 — 짧고 넓적한 다발 + 성기게 (BotW 잔디 질감) ────────
-   · y 0.78 · x/z 1.16: 길쭉한 '밀짚' 대신 낮은 다발
+   · y 0.88 · x/z 1.16: 길쭉한 '밀짚' 대신 낮은 다발
    · 35% 는 크기를 0 으로 눌러 성기게 — 바닥 그라데이션이 보이게
    · 한 메시에 두 번 적용되지 않게 userData.v3925shape 로 표시 */
 function v3925TuftShape(mesh, sx, sy, dropP) {
@@ -53539,6 +53539,8 @@ function v3925ShapeAll() {
     n += v3925TuftShape(m, 1.10, 0.72 * t, 0.30);
   }
   V3925.tufts = n;
+  /* 잎 커버리지를 0.88 로 — 잎이 지면에 반투명하게 섞여 '서리 결'이 줄어든다 */
+  try { if (V3910_GRASS_MAT && V3910_GRASS_MAT.opacity !== 0.88) { V3910_GRASS_MAT.opacity = 0.88; V3910_GRASS_MAT.needsUpdate = true; } } catch (e) { }
   /* 들꽃은 크림색으로 살짝 눕힌다 — 흰 데이지가 '점박이'처럼 뜨지 않게 */
   for (var f in V3910.flowers) {
     var fm = V3910.flowers[f];
@@ -53665,6 +53667,13 @@ window.__game.v3925 = {
       out.lights = { sun: +sun.intensity.toFixed(2), hemi: +hemi.intensity.toFixed(2), amb: +amb.intensity.toFixed(2), exp: +renderer.toneMappingExposure.toFixed(2), tone: renderer.toneMapping };
     } catch (e) { }
     return out;
+  },
+  /* 풀잎 알파(커버리지) — 낮추면 잎이 지면에 반투명하게 섞여 '서리'가 줄어든다(검수용) */
+  grassAlpha: function (a) {
+    if (!V3910_GRASS_MAT) return 'none';
+    V3910_GRASS_MAT.opacity = +a;
+    V3910_GRASS_MAT.needsUpdate = true;
+    return { opacity: V3910_GRASS_MAT.opacity };
   },
   /* 풀 아틀라스 밉맵 끄기/켜기 — 흰 번짐 원인 규명(검수용) */
   texFilter: function (mip) {
