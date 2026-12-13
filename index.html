@@ -3290,7 +3290,7 @@ body.targeting .toasts{top:calc(env(safe-area-inset-top) + 172px) !important}
       </div>
       <div class="startSaveLine" id="startSaveLine"><span>저장 없음 · 새로 시작해요</span></div>
     </div>
-    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.23 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
+    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.24 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
   </div>
 
   <div class="slotPanel" id="slotPanel">
@@ -45699,7 +45699,7 @@ try {
 (function () {
   var f = $id('startFoot');
   if (!f) return;
-  f.innerHTML = 'WILD LIFE · v3.9.23 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
+  f.innerHTML = 'WILD LIFE · v3.9.24 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
 })();
 
 /* ── 8) 검수 API ─────────────────────────────────────────────── */
@@ -52491,6 +52491,667 @@ window.__game.v3923 = {
     var e = g.userData.prop3d.matrixWorld.elements;
     var L = Math.hypot(e[4], e[5], e[6]) || 1;
     return { y: [+(e[4] / L).toFixed(2), +(e[5] / L).toFixed(2), +(e[6] / L).toFixed(2)] };
+  }
+};
+
+/* ==========================================================================
+   🔨 v3.9.24 — 제작 손도구 2종(망치·국자) + 캠프 시설 3종(염색대·의상 작업대·나무 상자)
+   --------------------------------------------------------------------------
+   그동안 절차 모델(상자·원통·바운딩 박스)로 남아 있던 항목을 Hunyuan3D-2.1 로 만든
+   GLB 로 교체한다.
+
+   · assets/props/hammer_ai.glb       0.40 m · 6k tri · 512²   (망치 — 제작 '땅땅땅')
+   · assets/props/ladle_ai.glb        0.38 m · 6k tri · 512²   (국자 — 제작 '휘젓기')
+   · assets/props/dyeVat_ai.glb       1.90 m 폭 · 14k tri · 1024² (염색대)
+   · assets/props/tailorBench_ai.glb  1.55 m 폭 · 14k tri · 1024² (의상 작업대)
+   · assets/props/chest_ai.glb        0.88 m 폭 · 12k tri · 1024² (나무 상자, 뚜껑 분리)
+
+   ⚠ v3.9.23 에서 물린 함정 두 가지를 그대로 따른다.
+     ① 손 도구의 절차 자식은 visible=false 로 두면 refreshTool 의 traverse 가 되살린다
+        → 그룹에서 떼어 userData.proc 에 보관한다.
+     ② 플레이어 그룹 이름(spoon) ≠ GLB 키(ladle) → map 으로 매핑.
+   손 도구는 그룹 로컬 +Y 가 날/머리 방향이라 쥐기 자세를 상속(identity)한다.
+   ========================================================================== */
+var V3924 = {
+  ver: '3.9.24', on: true, err: [], t: {},
+  hammer: null, ladle: null, dyeVat: null, tailorBench: null, chest: null,
+  /* 플레이어 손 그룹 이름 → GLB 키 */
+  map: { hammer: 'hammer', spoon: 'ladle' },
+  cfg: {
+    hammer: { rx: 0, ry: 0, rz: 0, scale: 1.0 },
+    spoon: { rx: 0, ry: 0, rz: 0, scale: 1.0 }
+  },
+  facRot: { dyeVat: 0, tailorBench: 0, chest: 0 }
+};
+
+function v3924Prep(root) {
+  root.traverse(function (o) {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+    var list = Array.isArray(o.material) ? o.material : [o.material];
+    for (var i = 0; i < list.length; i++) {
+      var m = list[i];
+      if (!m) continue;
+      if (!m.userData._v3924) {
+        var c = m.clone(); c.userData._v3924 = 1;
+        if (Array.isArray(o.material)) o.material[i] = c; else o.material = c;
+        m = c;
+      }
+      if (m.metalness !== undefined) m.metalness = 0;
+      if (m.roughness !== undefined) m.roughness = 0.88;
+      if (m.map) {
+        if (THREE.LinearEncoding !== undefined) m.map.encoding = THREE.LinearEncoding;
+        m.map.anisotropy = 4; m.map.needsUpdate = true;
+      }
+      m.needsUpdate = true;
+    }
+  });
+  return root;
+}
+function v3924Load(key, url) {
+  if (typeof THREE === 'undefined' || !THREE.GLTFLoader) { V3924.err.push('no-loader'); return; }
+  var t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  new THREE.GLTFLoader().load(url,
+    function (g) {
+      var s = g.scene || (g.scenes && g.scenes[0]);
+      if (!s) { V3924.err.push(key + ':empty'); return; }
+      V3924[key] = v3924Prep(s);
+      V3924.t[key] = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
+      if (V3924.afterLoad) V3924.afterLoad(key);
+    },
+    undefined,
+    function (e) { V3924.err.push(key + ':' + (e && e.message ? e.message : e)); });
+}
+
+/* ── ① 제작 손도구 2종 ──────────────────────────────────────────────── */
+function v3924SwapTool(key) {
+  var g = player && player[key];
+  var src = V3924[V3924.map[key] || key];
+  if (!g || !src) return false;
+  if (g.userData.prop3d) return true;
+  var c = V3924.cfg[key] || { rx: 0, ry: 0, rz: 0, scale: 1 };
+  var inst = src.clone(true);
+  inst.name = key + 'GLB';
+  /* 절차 자식은 그룹에서 떼어 보관(폴백·복구용) — visible=false 는 traverse 에 되살아난다 */
+  g.userData.proc = g.children.slice();
+  while (g.children.length) g.remove(g.children[0]);
+  g.add(inst);
+  /* ⚠ v393 의 1초 감시가 __v37keep 없는 메시를 꺼 버린다 — 반드시 찍어 둘 것 */
+  g.traverse(function (o) { o.__v37keep = true; if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
+  g.userData.prop3d = inst;
+  v3924Align(key);
+  return true;
+}
+function v3924Align(key) {
+  var g = player && player[key];
+  if (!g || !g.userData.prop3d) return false;
+  var c = V3924.cfg[key] || { rx: 0, ry: 0, rz: 0, scale: 1 };
+  var D = Math.PI / 180;
+  var inst = g.userData.prop3d;
+  inst.quaternion.setFromEuler(new THREE.Euler((c.rx || 0) * D, (c.ry || 0) * D, (c.rz || 0) * D, 'XYZ'));
+  inst.scale.setScalar(c.scale === undefined ? 1 : c.scale);
+  return true;
+}
+function v3924Tools() {
+  var out = {};
+  ['hammer', 'spoon'].forEach(function (k) { out[k] = v3924SwapTool(k); });
+  try { if (typeof refreshTool === 'function') refreshTool(); } catch (e) { }
+  return out;
+}
+
+/* ── ② 캠프 시설 3종 — 절차 메시는 숨기고 GLB 를 얹는다 ─────────────── */
+function v3924AttachFacility(g, key, rotY) {
+  if (!g || !V3924[key]) return null;
+  if (!g.userData) g.userData = {};
+  if (g.userData.prop3d) return g.userData.prop3d;
+  var inst = V3924[key].clone(true);
+  inst.rotation.set(0, rotY || 0, 0);
+  inst.name = key + 'GLB';
+  var kids = g.children.slice();
+  g.add(inst);
+  for (var i = 0; i < kids.length; i++) {
+    var o = kids[i];
+    if (o === inst) continue;
+    if (o.isMesh || o.isGroup || o.type === 'Group') o.visible = false;
+  }
+  g.userData.prop3d = inst;
+  return inst;
+}
+/* 나무 상자는 뚜껑이 따로 열린다 — GLB 안의 chest_lid 를 힌지 피벗에 옮겨 단다.
+   힌지 원점은 Blender 에서 뚜껑 뒤쪽 모서리에 잡아 두었다. */
+function v3924AttachChest(g) {
+  var inst = v3924AttachFacility(g, 'chest', V3924.facRot.chest);
+  if (!inst) return null;
+  if (g.userData.lid3d) return inst;
+  var lid = inst.getObjectByName('chest_lid');
+  if (!lid) { V3924.err.push('chest:no-lid'); return inst; }
+  var pivot = new THREE.Group();
+  pivot.name = 'chestLidPivot';
+  pivot.position.copy(lid.position);
+  if (lid.parent) lid.parent.add(pivot); else inst.add(pivot);
+  pivot.add(lid);
+  lid.position.set(0, 0, 0);
+  g.userData.lid3d = pivot;
+  /* userData.lid 는 절차 뚜껑(숨김)을 그대로 둔다 — updateStructures 가 거기에 -1.15*lidT 를
+     쓰는데, GLB 힌지는 반대 부호(+)로 열려야 하므로 아래 v3924LidTick 이 직접 돌린다. */
+  g.userData.procLid = g.userData.lid || null;
+  return inst;
+}
+/* 뚜껑 열림 동기화 — 게임의 lidT 를 GLB 힌지에 옮긴다(+1.15 rad 이 앞쪽을 들어올린다) */
+function v3924LidTick() {
+  if (typeof structures === 'undefined') return;
+  for (var i = 0; i < structures.length; i++) {
+    var s = structures[i];
+    if (!s || !s.group || !s.group.userData || !s.group.userData.lid3d) continue;
+    s.group.userData.lid3d.rotation.x = 1.15 * (s.lidT || 0);
+  }
+}
+var _v3924UpdateStructures = updateStructures;
+updateStructures = function (dt, t) {
+  _v3924UpdateStructures(dt, t);
+  try { v3924LidTick(); } catch (e) { V3924.err.push('lid:' + e.message); }
+};
+function v3924FacilityAll() {
+  var n = { dyeVat: 0, tailorBench: 0, chest: 0 };
+  if (typeof structures === 'undefined') return n;
+  function tryOne(st) {
+    if (!st || !st.group) return;
+    if (st.type === 'dyeVat' && v3924AttachFacility(st.group, 'dyeVat', V3924.facRot.dyeVat)) n.dyeVat++;
+    else if (st.type === 'tailorBench' && v3924AttachFacility(st.group, 'tailorBench', V3924.facRot.tailorBench)) n.tailorBench++;
+    else if (st.type === 'chest' && v3924AttachChest(st.group)) n.chest++;
+  }
+  for (var i = 0; i < structures.length; i++) tryOne(structures[i]);
+  if (typeof STRUCTS === 'object' && STRUCTS) {
+    for (var k in STRUCTS) {
+      var arr = STRUCTS[k] || [];
+      for (var j = 0; j < arr.length; j++) tryOne(arr[j]);
+    }
+  }
+  return n;
+}
+var _v3924MakeDye = makeDyeVat;
+makeDyeVat = function () {
+  var g = _v3924MakeDye();
+  try { v3924AttachFacility(g, 'dyeVat', V3924.facRot.dyeVat); } catch (e) { V3924.err.push('dye:' + e.message); }
+  return g;
+};
+if (typeof STRUCT_DEF !== 'undefined' && STRUCT_DEF.dyeVat) STRUCT_DEF.dyeVat.make = makeDyeVat;
+var _v3924MakeTailor = makeTailorBench;
+makeTailorBench = function () {
+  var g = _v3924MakeTailor();
+  try { v3924AttachFacility(g, 'tailorBench', V3924.facRot.tailorBench); } catch (e) { V3924.err.push('tailor:' + e.message); }
+  return g;
+};
+if (typeof STRUCT_DEF !== 'undefined' && STRUCT_DEF.tailorBench) STRUCT_DEF.tailorBench.make = makeTailorBench;
+var _v3924MakeChest = makeChest;
+makeChest = function () {
+  var g = _v3924MakeChest();
+  try {
+    if (g.userData && g.userData.lid) g.userData.procLid = g.userData.lid;
+    v3924AttachChest(g);
+  } catch (e) { V3924.err.push('chest:' + e.message); }
+  return g;
+};
+if (typeof STRUCT_DEF !== 'undefined' && STRUCT_DEF.chest) STRUCT_DEF.chest.make = makeChest;
+
+V3924.afterLoad = function (key) {
+  try {
+    if (key === 'hammer' || key === 'ladle') v3924Tools();
+    else v3924FacilityAll();
+  } catch (e) { V3924.err.push('after:' + e.message); }
+};
+
+/* ── ③ 프리로드 ────────────────────────────────────────────────────── */
+setTimeout(function () {
+  v3924Load('hammer', './assets/props/hammer_ai.glb');
+  setTimeout(function () { v3924Load('ladle', './assets/props/ladle_ai.glb'); }, 360);
+  setTimeout(function () { v3924Load('dyeVat', './assets/props/dyeVat_ai.glb'); }, 760);
+  setTimeout(function () { v3924Load('tailorBench', './assets/props/tailorBench_ai.glb'); }, 1160);
+  setTimeout(function () { v3924Load('chest', './assets/props/chest_ai.glb'); }, 1560);
+}, 1800);
+
+/* ── ④ 검수 API ────────────────────────────────────────────────────── */
+window.__game = window.__game || {};
+window.__game.v3924 = {
+  info: function () {
+    function d(o) { if (!o) return null; var b = new THREE.Box3().setFromObject(o); var s = b.getSize(new THREE.Vector3()); return [+s.x.toFixed(3), +s.y.toFixed(3), +s.z.toFixed(3)]; }
+    var fac = { dyeVat: 0, tailorBench: 0, chest: 0 };
+    if (typeof structures !== 'undefined') {
+      for (var i = 0; i < structures.length; i++) {
+        var st = structures[i];
+        if (!st || !st.group || !st.group.userData || !st.group.userData.prop3d) continue;
+        if (st.type === 'dyeVat') fac.dyeVat++;
+        else if (st.type === 'tailorBench') fac.tailorBench++;
+        else if (st.type === 'chest') fac.chest++;
+      }
+    }
+    return {
+      ver: V3924.ver, err: V3924.err.slice(0, 6), ms: V3924.t,
+      loaded: { hammer: !!V3924.hammer, ladle: !!V3924.ladle, dyeVat: !!V3924.dyeVat, tailorBench: !!V3924.tailorBench, chest: !!V3924.chest },
+      box: { hammer: d(V3924.hammer), ladle: d(V3924.ladle), dyeVat: d(V3924.dyeVat), tailorBench: d(V3924.tailorBench), chest: d(V3924.chest) },
+      hand: {
+        hammer: { glb: !!(player.hammer && player.hammer.userData && player.hammer.userData.prop3d), vis: !!(player.hammer && player.hammer.visible), kids: player.hammer ? player.hammer.children.length : -1 },
+        spoon: { glb: !!(player.spoon && player.spoon.userData && player.spoon.userData.prop3d), vis: !!(player.spoon && player.spoon.visible), kids: player.spoon ? player.spoon.children.length : -1 }
+      },
+      placed: fac,
+      chestLid: (function () {
+        if (typeof structures === 'undefined') return null;
+        for (var i = 0; i < structures.length; i++) {
+          var s = structures[i];
+          if (s && s.type === 'chest' && s.group && s.group.userData && s.group.userData.lid3d)
+            return { rot: +s.group.userData.lid3d.rotation.x.toFixed(3), t: +(s.lidT || 0).toFixed(2), pos: [+s.group.userData.lid3d.position.x.toFixed(3), +s.group.userData.lid3d.position.y.toFixed(3), +s.group.userData.lid3d.position.z.toFixed(3)] };
+        }
+        return null;
+      })()
+    };
+  },
+  /* 제작 모션을 원하는 시점으로 — 망치(smith)·국자(cook) 검수용 */
+  craft: function (kind, elapsed) {
+    var K = kind || 'smith';
+    player.craftKind = K;
+    player.craftMax = (typeof CRAFT_MOTION_TIME !== 'undefined' && CRAFT_MOTION_TIME[K]) || 1.9;
+    var el = elapsed === undefined ? 0.30 : elapsed;
+    player.craftT = Math.max(0.001, player.craftMax - el);
+    if (player.hammer) player.hammer.visible = (K === 'smith');
+    if (player.spoon) player.spoon.visible = (K === 'cook');
+    if (typeof poseCraft === 'function') poseCraft();
+    return { kind: player.craftKind, t: +player.craftT.toFixed(2), hammer: !!(player.hammer && player.hammer.visible), spoon: !!(player.spoon && player.spoon.visible) };
+  },
+  endCraft: function () { try { endCraftMotion(); } catch (e) { } return 'ok'; },
+  wep: function () {
+    var out = {};
+    ['axe', 'pick', 'spear', 'boneSpear', 'bow', 'ironBow', 'knife', 'boneKnife', 'sickle', 'hammer', 'spoon'].forEach(function (k) {
+      var w = player[k];
+      if (!w || !w.visible) return;
+      w.updateMatrixWorld(true);
+      var v = new THREE.Vector3(); w.getWorldPosition(v);
+      var e = w.matrixWorld.elements;
+      var L = Math.hypot(e[4], e[5], e[6]) || 1;
+      var Lx = Math.hypot(e[0], e[1], e[2]) || 1;
+      out[k] = {
+        p: [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)],
+        y: [+(e[4] / L).toFixed(2), +(e[5] / L).toFixed(2), +(e[6] / L).toFixed(2)],
+        x: [+(e[0] / Lx).toFixed(2), +(e[1] / Lx).toFixed(2), +(e[2] / Lx).toFixed(2)],
+        kids: w.children.length
+      };
+    });
+    return out;
+  },
+  pos: function (key) {
+    var g = player && player[key];
+    if (!g) return 'none';
+    g.updateWorldMatrix(true, true);
+    var b = new THREE.Box3().setFromObject(g.userData.prop3d || g);
+    var v = new THREE.Vector3(); g.getWorldPosition(v);
+    var c = new THREE.Vector3(); b.getCenter(c);
+    return { grp: [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)], ctr: [+c.x.toFixed(2), +c.y.toFixed(2), +c.z.toFixed(2)],
+      size: [+(b.max.x - b.min.x).toFixed(2), +(b.max.y - b.min.y).toFixed(2), +(b.max.z - b.min.z).toFixed(2)],
+      vis: g.visible, kids: g.children.map(function (o) { return { n: o.name, v: o.visible }; }),
+      meshVis: (function () { var a = []; (g.userData.prop3d || g).traverse(function (o) { if (o.isMesh) a.push(o.visible); }); return a; })(),
+      ppos: [+player.pos.x.toFixed(2), +player.pos.y.toFixed(2), +player.pos.z.toFixed(2)] };
+  },
+  hold: function (key, on) {
+    var g = player && player[(key === 'spoon' || key === 'ladle') ? 'spoon' : 'hammer'];
+    if (!g) return 'none';
+    if (on !== false) { try { endCraftMotion(); } catch (e) { } }
+    g.visible = (on !== false);
+    return { vis: g.visible, glb: !!(g.userData && g.userData.prop3d) };
+  },
+  set: function (key, rx, ry, rz, scale) {
+    var c = V3924.cfg[key]; if (!c) return 'none';
+    if (rx !== undefined && rx !== null) c.rx = rx;
+    if (ry !== undefined && ry !== null) c.ry = ry;
+    if (rz !== undefined && rz !== null) c.rz = rz;
+    if (scale !== undefined && scale !== null) c.scale = scale;
+    v3924Align(key);
+    return c;
+  },
+  swapAll: function () { return v3924Tools(); },
+  place: function (type, dx, dz) {
+    var x = player.pos.x + (dx === undefined ? 2.2 : dx), z = player.pos.z + (dz === undefined ? 1.2 : dz);
+    var st = placeStructure(type, x, z, 0);
+    return st ? { x: +st.x.toFixed(2), z: +st.z.toFixed(2), glb: !!(st.group && st.group.userData && st.group.userData.prop3d) } : null;
+  },
+  facRot: function (type, deg) {
+    V3924.facRot[type] = (deg || 0) * Math.PI / 180;
+    var a = structures.filter(function (s) { return s.type === type; });
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].group && a[i].group.userData && a[i].group.userData.prop3d)
+        a[i].group.userData.prop3d.rotation.y = V3924.facRot[type];
+    }
+    return deg || 0;
+  },
+  /* 절차↔GLB 토글(비포/애프터 비교) */
+  part: function (type, on) {
+    var a = structures.filter(function (s) { return s.type === type; });
+    var st = a[a.length - 1];
+    if (!st || !st.group) return 'none';
+    var u = st.group.userData || {};
+    var n = 0;
+    for (var i = 0; i < st.group.children.length; i++) {
+      var o = st.group.children[i];
+      if (o === u.prop3d) o.visible = !!on; else o.visible = !on;
+      n++;
+    }
+    return n;
+  },
+  lidTest: function (t) {
+    var a = structures.filter(function (s) { return s.type === 'chest'; });
+    var st = a[a.length - 1];
+    if (!st) return 'none';
+    st.lidT = Math.max(0, Math.min(1, (t === undefined ? 1 : t)));
+    if (st.group.userData.lid3d) st.group.userData.lid3d.rotation.x = -1.15 * st.lidT;
+    return { lidT: st.lidT, rot: st.group.userData.lid3d ? +st.group.userData.lid3d.rotation.x.toFixed(3) : null };
+  }
+};
+
+/* ==========================================================================
+   🏹 v3.9.24 — 활·손도구 '손에 딱' 밀착 + 활 조준(시위 당기기) 포즈
+   --------------------------------------------------------------------------
+   문제(사용자 지적)
+    ① 활이 왼손에서 0.17 m 떠서 허공에 뜬 것처럼 보였다 — v393 이 손 위치 + 왼쪽 0.15 m
+       + 앞 0.08 m 로 밀어 두고, 각도는 손과 무관한 월드 오일러로 고정했다.
+    ② 활을 쏠 때(S.equip.weapon 이 활) 'Sword_Attack' 클립을 그대로 재생해 참격 자세가 나왔다.
+       활 조준(팔 뻗고 시위 당기기)과 전혀 다른 포즈.
+    ③ 손도구는 원점이 손에 정확히 붙지만(0.002~0.007 m) 날/머리 방향(roll)이 도구마다 달라
+       낫·칼날이 뒤로 돌거나 허벅지를 향하는 각도가 있었다.
+   이 블록은 heroFrame 뒤(클립 갱신 뒤)에 매 프레임 돈다 — v391HoldPose 를 덮어쓴다.
+   ========================================================================== */
+var V3924M = {
+  ver: '3.9.24',
+  err: [], t: {},
+  /* 활: 왼손 팜 기준 위치 보정(m)·활등 롤(도)·조준 시 캔트(도) */
+  bow: { lift: 0.03, fwd: 0.02, side: 0.0, roll: 0, aimCant: 38, flip: 0 },
+  /* 손도구 roll 보정(라디안) — v393GripWeapon 의 4번째 인자에 더한다 */
+  toolRoll: { knife: 0, boneKnife: 0, sickle: 0, axe: 0, pick: 0, spear: 0, boneSpear: 0, hammer: 0, spoon: 0 },
+  /* 도구별 손 위치 미세 보정(월드, m) */
+  toolOff: {},
+  tilt: { spear: 0.26, boneSpear: 0.26 },
+  aimOn: true,
+  aim: { reach: 0.46, lift: 0.04, leftOut: 0.10, drawUp: 0.30, drawBack: 0.16, drawSide: -0.06, anchorFromHead: false }
+};
+
+var V3924M_V = new THREE.Vector3(), V3924M_V2 = new THREE.Vector3(), V3924M_Q = new THREE.Quaternion(), V3924M_QL = new THREE.Quaternion();
+
+function v3924mBone(side, which) {
+  if (typeof HERO === 'undefined' || !HERO || !HERO.bones) return null;
+  if (which === 'up') return side === 'L' ? HERO.bones.armL : HERO.bones.armR;
+  if (which === 'lo') {
+    var nm = side === 'L' ? ['LowerArm.L', 'LowerArmL', 'LowerArm_L', 'lowerarm_l'] : ['LowerArm.R', 'LowerArmR', 'LowerArm_R', 'lowerarm_r'];
+    for (var i = 0; i < nm.length; i++) { var o = HERO.root.getObjectByName(nm[i]); if (o) return o; }
+    return null;
+  }
+  return side === 'L' ? HERO.bones.handL : HERO.bones.handR;
+}
+function v3924mSetWorldQ(o, q) {
+  if (!o || !o.parent) return;
+  o.parent.updateWorldMatrix(true, false);
+  o.parent.getWorldQuaternion(V3924M_QL);
+  o.quaternion.copy(V3924M_QL.invert().multiply(q));
+  o.updateWorldMatrix(false, true);
+}
+/* 관절 방향 맞추기 — o 의 '자식 쪽 방향'을 targetDir 로 돌린다 */
+function v3924mAimBone(o, from, to) {
+  if (!o) return;
+  var dir = V3924M_V2.copy(to).sub(from);
+  if (dir.lengthSq() < 1e-8) return;
+  dir.normalize();
+  o.updateWorldMatrix(true, false);
+  var c = null;
+  for (var i = 0; i < o.children.length; i++) { if (o.children[i].isBone) { c = o.children[i]; break; } }
+  if (!c) return;
+  var cur = new THREE.Vector3(); c.getWorldPosition(cur);
+  var curD = cur.sub(from);
+  if (curD.lengthSq() < 1e-8) return;
+  curD.normalize();
+  var q = new THREE.Quaternion().setFromUnitVectors(curD, dir);
+  o.getWorldQuaternion(V3924M_Q);
+  v3924mSetWorldQ(o, q.multiply(V3924M_Q));
+}
+/* 두 뼈(상완·전완)로 손을 목표점에 보낸다 */
+function v3924mAimArm(side, target) {
+  var up = v3924mBone(side, 'up'), lo = v3924mBone(side, 'lo'), hd = v3924mBone(side, 'hand');
+  if (!up || !hd) return false;
+  var S = new THREE.Vector3(), H = new THREE.Vector3(), E = new THREE.Vector3();
+  up.getWorldPosition(S); hd.getWorldPosition(H);
+  /* ① 상완 — 어깨→손 방향을 목표 방향으로 */
+  v3924mAimBone(up, S, target);
+  if (!lo) return true;
+  up.updateWorldMatrix(true, true);
+  up.getWorldPosition(S); lo.getWorldPosition(E); hd.getWorldPosition(H);
+  /* ② 전완 — 팔꿈치→손 방향을 목표 방향으로 (닿지 않으면 방향만) */
+  v3924mAimBone(lo, E, target);
+  return true;
+}
+/* 머리 본 기준 앵커 */
+function v3924mHeadPos() {
+  var h = HERO && HERO.bones && HERO.bones.head;
+  if (!h) return null;
+  var v = new THREE.Vector3(); h.getWorldPosition(v); return v;
+}
+
+/* ── ① 활을 왼손에 정확히, 활등을 세로로 ─────────────────────────────── */
+function v3924BowHold() {
+  var w = v392BowItem();
+  if (!w || !w.visible || !w.parent) return false;
+  var h = v393Hand('L');
+  if (!h || !h.ok) return false;
+  var f = player.facing || 0;
+  var fx = Math.sin(f), fz = Math.cos(f);        // 정면
+  var lx = Math.cos(f), lz = -Math.sin(f);       // 캐릭터 왼쪽
+  var B = V3924M.bow;
+  /* v3921/v3923 이 GLB 인스턴스에 남긴 '월드 정렬' 쿼터니언을 지운다 —
+     남아 있으면 그룹 회전 위에 한 번 더 돌아 활이 45° 비틀린다. */
+  if (w.userData && w.userData.prop3d) w.userData.prop3d.quaternion.identity();
+  /* 위치 — 왼손 팜에 딱 (보정은 cm 단위) */
+  var px = h.p.x + lx * B.side + fx * B.fwd;
+  var py = h.p.y + B.lift;
+  var pz = h.p.z + lz * B.side + fz * B.fwd;
+  v393SetWorldP(w, px, py, pz);
+  /* 회전 — 활등(로컬 +Y)을 월드 위로, 활 면의 법선(로컬 +Z)을 정면으로 */
+  var up = new THREE.Vector3(0, 1, 0);
+  var fwd = new THREE.Vector3(fx * (V3924M.bow.flip ? -1 : 1), 0, fz * (V3924M.bow.flip ? -1 : 1));
+  var right = new THREE.Vector3().crossVectors(fwd, up).normalize();
+  /* 활 로컬: +Y 활등(세로) · +X 활의 휨(정면) · +Z 활 면 법선(좌우) */
+  var m = new THREE.Matrix4().makeBasis(fwd, up, right);
+  var q = new THREE.Quaternion().setFromRotationMatrix(m);
+  /* 롤(활 면을 좌우로 젖히기) */
+  if (B.roll) q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), B.roll * Math.PI / 180));
+  /* 조준 중엔 살짝 눕힌다(사수 캔트) */
+  if (player.bowT > 0 && B.aimCant) {
+    q.multiply(new THREE.Quaternion().setFromAxisAngle(fwd, -B.aimCant * Math.PI / 180));
+  }
+  v393SetWorldQ(w, q);
+  return true;
+}
+
+/* ── ② 활 조준 포즈 — 왼팔 뻗고 오른손은 뺨으로(시위 당기기) ─────────────── */
+function v3924Aim() {
+  if (!V3924M.aimOn || !(player.bowT > 0)) return false;
+  if (typeof HERO === 'undefined' || !HERO || !HERO.ready) return false;
+  var f = player.facing || 0;
+  var fx = Math.sin(f), fz = Math.cos(f);
+  var lx = Math.cos(f), lz = -Math.sin(f);
+  var b = HERO.bones;
+  var upL = b.armL, hdL = b.handL, upR = b.armR, hdR = b.handR;
+  if (!upL || !hdL || !upR || !hdR) return false;
+  var A = V3924M.aim;
+  /* 왼팔 — 어깨에서 정면·왼쪽으로 뻗어 활을 든다 */
+  var S = new THREE.Vector3(); upL.getWorldPosition(S);
+  var tL = new THREE.Vector3(
+    S.x + fx * A.reach + lx * (A.leftOut || 0),
+    S.y + A.lift,
+    S.z + fz * A.reach + lz * (A.leftOut || 0));
+  v3924mAimArm('L', tL);
+  /* 오른팔 — 활시위를 당기듯 손을 턱·어깨 쪽으로 당긴다 */
+  var S2 = new THREE.Vector3(); upR.getWorldPosition(S2);
+  var tR;
+  if (A.anchorFromHead) {
+    var H = v3924mHeadPos();
+    tR = new THREE.Vector3(H.x + lx * A.drawSide, H.y + A.drawUp, H.z + lz * A.drawSide);
+  } else {
+    tR = new THREE.Vector3(
+      S2.x - fx * A.drawBack + lx * A.drawSide,
+      S2.y + A.drawUp,
+      S2.z - fz * A.drawBack + lz * A.drawSide);
+  }
+  v3924mAimArm('R', tR);
+  return true;
+}
+
+/* ── ③ 손도구 roll 보정 — v393 그립 회전 뒤에 도구별로 한 번 더 돌린다 ───── */
+var _v3924mGrip = (typeof v393GripWeapon === 'function') ? v393GripWeapon : null;
+
+/* ── ③-b 도구별 roll 보정 + 망치·국자도 같은 그립 규약으로 ─────────────── */
+if (_v3924mGrip) {
+  var _v3924mKeys = ['knife', 'boneKnife', 'sickle', 'axe', 'pick', 'spear', 'boneSpear'];
+  v393GripWeapon = function (w, hand, up, roll, mixUp) {
+    var r = roll || 0;
+    for (var i = 0; i < _v3924mKeys.length; i++) {
+      var k = _v3924mKeys[i];
+      if (player[k] === w) { r += (V3924M.toolRoll[k] || 0); break; }
+    }
+    return _v3924mGrip(w, hand, up, r, mixUp);
+  };
+}
+
+/* ── ④ v391HoldPose 교체(클립 갱신 뒤 매 프레임) ───────────────────────── */
+var _v3924mHold = v391HoldPose;
+v391HoldPose = function () {
+  try { _v3924mHold(); } catch (e) { V3924M.err.push('hold:' + e.message); }
+  try {
+    /* ⚠ heroHideProcedural 이 GLB 로드 직후의 메시까지 꺼 두므로, 보일 때는 메시를 되살린다 */
+    [player.hammer, player.spoon].forEach(function (g) {
+      if (!g || !g.visible) return;
+      g.traverse(function (o) { if (o.isMesh) o.visible = true; });
+    });
+    var hR2 = v393Hand('R');
+    if (hR2 && hR2.ok) {
+      /* 도끼 — GLB 는 날이 -Y 라 v393 의 -1(머리 아래) 이 도끼만 뒤집혀 보였다 */
+      if (player.axe && player.axe.visible) v393GripWeapon(player.axe, hR2, 1, V3924M.toolRoll.axe || 0);
+      if (player.hammer && player.hammer.visible) v393GripWeapon(player.hammer, hR2, 1, V3924M.toolRoll.hammer || 0);
+      if (player.spoon && player.spoon.visible) v393GripWeapon(player.spoon, hR2, 1, V3924M.toolRoll.spoon || 0);
+    }
+    /* 창 — 완전 수직이면 땅에 꽂힌 것처럼 보인다. 몸 왼쪽 축으로 조금 젖혀 '들고 있는' 자세로 */
+    ['spear', 'boneSpear'].forEach(function (k) {
+      var w = player[k];
+      if (!w || !w.visible || !w.parent) return;
+      var th = (V3924M.tilt && V3924M.tilt[k] !== undefined) ? V3924M.tilt[k] : 0.26;
+      if (!th) return;
+      var f = player.facing || 0;
+      var axis = new THREE.Vector3(Math.cos(f), 0, -Math.sin(f));
+      var q = new THREE.Quaternion();
+      w.getWorldQuaternion(q);
+      q.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, th));
+      v393SetWorldQ(w, q);
+    });
+  } catch (e) { V3924M.err.push('tools:' + e.message); }
+  /* 조준으로 팔이 먼저 움직인 뒤에 활을 손에 붙인다(순서 중요 — 반대로 하면 활이 손에서 뜬다) */
+  try { v3924Aim(); } catch (e) { V3924M.err.push('aim:' + e.message); }
+  try { v3924BowHold(); } catch (e) { V3924M.err.push('bow:' + e.message); }
+};
+
+/* ── ④-b 활 조준 중에는 검격 클립(Sword_Attack)을 쓰지 않는다 ─────────────── */
+var _v3924mHeroFrame = heroFrame;
+heroFrame = function (dt) {
+  var bt = player.bowT || 0;
+  if (bt > 0) player.bowT = 0;          /* 내부 프레임이 '조준' 분기를 타지 않게 */
+  _v3924mHeroFrame(dt);
+  if (bt > 0) {
+    player.bowT = bt;
+    try { v391HoldPose(); } catch (e) { V3924M.err.push('frame:' + e.message); }
+  }
+};
+
+
+/* ── ⑤ 발소리 — 클립 재생 속도에 맞춰 딛는 순간마다 (v3.9.24) ─────────────
+   기존 v3.9.9 는 ph += dt*(2.0+spd*1.28) 이라 걷기에서 1.09 걸음/초로,
+   실제 발 디딤(클립 0.72배 재생)보다 느려 소리가 반 박자씩 늦게 났다.
+   이제 현재 로코모션 클립의 재생 속도·길이에서 걸음 수를 직접 계산한다
+   (한 사이클 = 두 걸음). */
+v39FootTick = function (dt) {
+  if (!started || (typeof rideDino !== 'undefined' && rideDino)) { V39_FOOT.ph = 0; return; }
+  var spd = player.spd || 0;
+  if (spd < 0.5 || (typeof V39P !== 'undefined' && V39P.air)) { V39_FOOT.ph = 0; return; }
+  var rate = 0;
+  try {
+    if (HERO && HERO.ready && HERO.cur && /Walk|Jog|Sprint/.test(HERO.curName || '')) {
+      var dur = HERO.cur.getClip().duration || 1;
+      var ts = HERO.cur.getEffectiveTimeScale() || 1;
+      if (dur > 0.05) rate = 2 * ts / dur;         /* 초당 걸음 수 */
+    }
+  } catch (e) { }
+  if (!(rate > 0)) rate = 0.55 + spd * 0.45;       /* 폴백 — 걷기 1.0 · 달리기 2.7 */
+  if (rate > 4.2) rate = 4.2;
+  V39_FOOT.ph += dt * rate * Math.PI;
+  if (V39_FOOT.ph >= Math.PI) {
+    V39_FOOT.ph -= Math.PI;
+    var surf = sndSurface(player.pos.x, player.pos.z);
+    SND.play('step', { surface: surf, gain: 1.0 + Math.min(0.4, spd * 0.06) });
+    SND.stat.steps++;
+  }
+};
+
+/* ── ⑥ 검수용 — 클립을 원하는 위상에 고정 ─────────────────────────────── */
+var V3924M_freeze = null;
+var _v3924mFrame2 = heroFrame;
+heroFrame = function (dt) {
+  _v3924mFrame2(dt);
+  if (V3924M_freeze) {
+    try {
+      heroScrub(V3924M_freeze.clip, V3924M_freeze.p, 0);
+      HERO.mixer.update(0.0001);
+      v391HoldPose();
+    } catch (e) { V3924M.err.push('freeze:' + e.message); }
+  }
+};
+
+/* ── ⑦ 검수 API ───────────────────────────────────────────────────────── */
+window.__game = window.__game || {};
+window.__game.v3924m = {
+  info: function () {
+    var w = v392BowItem();
+    var h = v393Hand('L');
+    var out = {
+      ver: V3924M.ver, err: V3924M.err.slice(0, 6), bow: V3924M.bow, aim: V3924M.aim,
+      bowT: +(player.bowT || 0).toFixed(2), facing: +((player.facing || 0) * 57.3).toFixed(0),
+      bowDist: (w && w.visible && h && h.ok) ? (function () {
+        var v = new THREE.Vector3(); w.getWorldPosition(v);
+        return +Math.hypot(v.x - h.p.x, v.y - h.p.y, v.z - h.p.z).toFixed(3);
+      })() : null,
+      aimPose: !!(V3924M.aimOn && player.bowT > 0)
+    };
+    var hd = HERO && HERO.bones ? HERO.bones.handR : null;
+    if (hd) { var v2 = new THREE.Vector3(); hd.getWorldPosition(v2); out.handR = [+v2.x.toFixed(2), +v2.y.toFixed(2), +v2.z.toFixed(2)]; }
+    var hl = HERO && HERO.bones ? HERO.bones.handL : null;
+    if (hl) { var v3 = new THREE.Vector3(); hl.getWorldPosition(v3); out.handL = [+v3.x.toFixed(2), +v3.y.toFixed(2), +v3.z.toFixed(2)]; }
+    return out;
+  },
+  set: function (which, obj) {
+    var t = (which === 'bow') ? V3924M.bow : (which === 'aim' ? V3924M.aim : null);
+    if (!t || !obj) return 'none';
+    for (var k in obj) t[k] = obj[k];
+    return t;
+  },
+  roll: function (key, rad) { V3924M.toolRoll[key] = rad; return V3924M.toolRoll; },
+  /* 활을 쥔 채로 조준 자세를 n초 유지(검수용) */
+  aimTest: function (sec) {
+    player.bowT = Math.max(0.12, sec || 0.9);
+    player.bowTotal = Math.max(player.bowT, 0.9);
+    if (typeof v391HoldPose === 'function') v391HoldPose();
+    return { bowT: +player.bowT.toFixed(2) };
+  },
+  aimOff: function () { player.bowT = 0; V3924M.aimOn = false; return 'off'; },
+  /* 클립 위상 고정 — 로코모션·공격 포즈 검수 */
+  freeze: function (clip, p) { V3924M_freeze = { clip: clip, p: p === undefined ? 0.25 : p }; return V3924M_freeze; },
+  unfreeze: function () { V3924M_freeze = null; return 'ok'; },
+  clips: function () { return Object.keys(HERO.actions); },
+  step: function () {
+    var dur = 0, ts = 0;
+    try { if (HERO.cur) { dur = HERO.cur.getClip().duration; ts = HERO.cur.getEffectiveTimeScale(); } } catch (e) { }
+    return { clip: HERO.curName, dur: +(+dur).toFixed(3), ts: +(+ts).toFixed(3),
+      stepsPerSec: dur > 0 ? +(2 * ts / dur).toFixed(2) : null, ph: +(V39_FOOT.ph).toFixed(2),
+      counted: SND && SND.stat ? SND.stat.steps : null };
   }
 };
 
