@@ -52504,7 +52504,7 @@ window.__game.v3923 = {
    · assets/props/ladle_ai.glb        0.38 m · 6k tri · 512²   (국자 — 제작 '휘젓기')
    · assets/props/dyeVat_ai.glb       1.90 m 폭 · 14k tri · 1024² (염색대)
    · assets/props/tailorBench_ai.glb  1.55 m 폭 · 14k tri · 1024² (의상 작업대)
-   · assets/props/chest_ai.glb        0.88 m 폭 · 12k tri · 1024² (나무 상자, 뚜껑 분리)
+   · (나무 상자 GLB 는 이번 회차 롤백 — 2026-12-14 검수에서 '떠 있는 판' 결함)
 
    ⚠ v3.9.23 에서 물린 함정 두 가지를 그대로 따른다.
      ① 손 도구의 절차 자식은 visible=false 로 두면 refreshTool 의 traverse 가 되살린다
@@ -52521,7 +52521,8 @@ var V3924 = {
     hammer: { rx: 0, ry: 0, rz: 0, scale: 1.0 },
     spoon: { rx: 0, ry: 0, rz: 0, scale: 1.0 }
   },
-  facRot: { dyeVat: 0, tailorBench: 0, chest: 0 }
+  facRot: { dyeVat: 0, tailorBench: 0, chest: 0 },
+  chestOn: false,
 };
 
 function v3924Prep(root) {
@@ -52620,11 +52621,14 @@ function v3924AttachFacility(g, key, rotY) {
 /* 나무 상자는 뚜껑이 따로 열린다 — GLB 안의 chest_lid 를 힌지 피벗에 옮겨 단다.
    힌지 원점은 Blender 에서 뚜껑 뒤쪽 모서리에 잡아 두었다. */
 function v3924AttachChest(g) {
+  /* ⚠ 이번 회차 롤백: Hunyuan 재구성이 상자 위에 '떠 있는 판'(뚜껑)을 따로 만들어
+     닫힌 상태에서도 판이 공중에 뜬다(2026-12-14 검수). 절차 상자+열리는 뚜껑이 더 낫다. */
+  if (!V3924.chestOn) return null;
   var inst = v3924AttachFacility(g, 'chest', V3924.facRot.chest);
   if (!inst) return null;
   if (g.userData.lid3d) return inst;
   var lid = inst.getObjectByName('chest_lid');
-  if (!lid) { V3924.err.push('chest:no-lid'); return inst; }
+  if (!lid) { V3924.noLid = true; return inst; }   /* 뚜껑 분리 GLB 가 아니면 통짜로 둔다 */
   var pivot = new THREE.Group();
   pivot.name = 'chestLidPivot';
   pivot.position.copy(lid.position);
@@ -52707,7 +52711,6 @@ setTimeout(function () {
   setTimeout(function () { v3924Load('ladle', './assets/props/ladle_ai.glb'); }, 360);
   setTimeout(function () { v3924Load('dyeVat', './assets/props/dyeVat_ai.glb'); }, 760);
   setTimeout(function () { v3924Load('tailorBench', './assets/props/tailorBench_ai.glb'); }, 1160);
-  setTimeout(function () { v3924Load('chest', './assets/props/chest_ai.glb'); }, 1560);
 }, 1800);
 
 /* ── ④ 검수 API ────────────────────────────────────────────────────── */
@@ -52861,12 +52864,14 @@ var V3924M = {
   ver: '3.9.24',
   err: [], t: {},
   /* 활: 왼손 팜 기준 위치 보정(m)·활등 롤(도)·조준 시 캔트(도) */
-  bow: { lift: 0.03, fwd: 0.02, side: 0.0, roll: 0, aimCant: 38, flip: 0 },
+  bow: { lift: 0.03, fwd: 0.02, side: 0.0, roll: 40, aimCant: 38, flip: 0 },
   /* 손도구 roll 보정(라디안) — v393GripWeapon 의 4번째 인자에 더한다 */
   toolRoll: { knife: 0, boneKnife: 0, sickle: 0, axe: 0, pick: 0, spear: 0, boneSpear: 0, hammer: 0, spoon: 0 },
   /* 도구별 손 위치 미세 보정(월드, m) */
   toolOff: {},
   tilt: { spear: 0.26, boneSpear: 0.26 },
+  posture: { jog: 0.26, sprint: 0.34, max: 0.55 },
+  postureOn: false,
   aimOn: true,
   aim: { reach: 0.46, lift: 0.04, leftOut: 0.10, drawUp: 0.30, drawBack: 0.16, drawSide: -0.06, anchorFromHead: false }
 };
@@ -53101,10 +53106,45 @@ heroFrame = function (dt) {
     try {
       heroScrub(V3924M_freeze.clip, V3924M_freeze.p, 0);
       HERO.mixer.update(0.0001);
+      v3924mPosture();
       v391HoldPose();
     } catch (e) { V3924M.err.push('freeze:' + e.message); }
   }
 };
+
+
+/* ── ⑧ 달리기 상체 젖힘 보정 — 조깅·전력질주 클립의 몸통이 거의 수평으로 숙는다 ──────
+   리타게팅 클립의 척추 피치가 과해 '다이빙'처럼 보였다. 하체는 그대로 두고
+   spine_01(없으면 chest)을 왼쪽 축으로 되돌려 세운다. */
+function v3924mPosture() {
+  if (!HERO || !HERO.ready || !HERO.root) return;
+  if (V3924M.postureOn === false) return;   /* 본 축 실측이 맞지 않아 기본 비활성(다음 회차 과제) */
+  var runName = /Jog|Sprint/.test(HERO.curName || '');
+  if (!runName && !(player.spd > 2.0)) return;
+  var sp = HERO.root.getObjectByName('spine_01')
+    || HERO.root.getObjectByName('spine_02')
+    || (HERO.bones && HERO.bones.chest);
+  if (!sp) { V3924M.spine = 'none'; return; }
+  V3924M.spine = sp.name || '?';
+  var f = player.facing || 0;
+  var fwd = new THREE.Vector3(Math.sin(f), 0, Math.cos(f));
+  var left = new THREE.Vector3(Math.cos(f), 0, -Math.sin(f));
+  sp.updateWorldMatrix(true, false);
+  var q = new THREE.Quaternion(); sp.getWorldQuaternion(q);
+  var upv = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
+  var pitch = Math.asin(Math.max(-1, Math.min(1, upv.dot(fwd))));
+  var limit = (/Sprint/.test(HERO.curName || '') || player.spd > 4.2) ? (V3924M.posture.sprint || 0.34) : (V3924M.posture.jog || 0.26);
+  if (pitch <= limit) return;
+  var fix = Math.min(V3924M.posture.max || 0.55, pitch - limit);
+  var qq = new THREE.Quaternion().setFromAxisAngle(left, -fix);
+  if (sp.parent) {
+    sp.parent.updateWorldMatrix(true, false);
+    var pq = new THREE.Quaternion(); sp.parent.getWorldQuaternion(pq);
+    sp.quaternion.copy(pq.invert().multiply(qq.multiply(q)));
+    sp.updateWorldMatrix(false, true);
+  }
+  V3924M.lastPitch = +pitch.toFixed(2);
+}
 
 /* ── ⑦ 검수 API ───────────────────────────────────────────────────────── */
 window.__game = window.__game || {};
@@ -53146,6 +53186,7 @@ window.__game.v3924m = {
   freeze: function (clip, p) { V3924M_freeze = { clip: clip, p: p === undefined ? 0.25 : p }; return V3924M_freeze; },
   unfreeze: function () { V3924M_freeze = null; return 'ok'; },
   clips: function () { return Object.keys(HERO.actions); },
+  posture: function () { return { spine: V3924M.spine || null, lastPitch: V3924M.lastPitch || null, cfg: V3924M.posture }; },
   step: function () {
     var dur = 0, ts = 0;
     try { if (HERO.cur) { dur = HERO.cur.getClip().duration; ts = HERO.cur.getEffectiveTimeScale(); } } catch (e) { }
