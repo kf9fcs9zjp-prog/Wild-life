@@ -3290,7 +3290,7 @@ body.targeting .toasts{top:calc(env(safe-area-inset-top) + 172px) !important}
       </div>
       <div class="startSaveLine" id="startSaveLine"><span>저장 없음 · 새로 시작해요</span></div>
     </div>
-    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.20 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
+    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.21 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
   </div>
 
   <div class="slotPanel" id="slotPanel">
@@ -45699,7 +45699,7 @@ try {
 (function () {
   var f = $id('startFoot');
   if (!f) return;
-  f.innerHTML = 'WILD LIFE · v3.9.20 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
+  f.innerHTML = 'WILD LIFE · v3.9.21 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
 })();
 
 /* ── 8) 검수 API ─────────────────────────────────────────────── */
@@ -51293,6 +51293,342 @@ window.__game.v3920 = {
     var x = player.pos.x + Math.sin(player.facing) * d, z = player.pos.z + Math.cos(player.facing) * d;
     var st = placeStructure('campfire', x, z, 0);
     return { x: +x.toFixed(2), z: +z.toFixed(2), glb: !!(st && st.group && st.group.userData && st.group.userData.prop3d) };
+  }
+};
+
+/* ==========================================================================
+   🪵 v3.9.21 — 캠프 시설 2종(건조대·대장간) + 손 도구(활·곡괭이) GLB
+   --------------------------------------------------------------------------
+   · assets/props/rack_ai.glb   2.30 m 폭 · 12k tri · 1024² baseColor
+       건조대: 갈래 기둥 + 가죽 3장 + 통나무 더미. 절차 메시는 지우지 않고
+       visible=false 로 남겨 GLB 로딩 실패 시 폴백.
+   · assets/props/forge_ai.glb  2.20 m · 14k tri · 1024²
+       대장간: 돌 화로(불구멍·연돌) + 모루·그루터기 + 담금통.
+   · assets/props/bow_ai.glb    0.62 m · 5k tri · 512²  (그립이 원점)
+   · assets/props/pick_ai.glb   0.86 m · 6k tri · 512²  (손잡이 위가 원점, 머리 +Y)
+   · 모닥불 연기: ico0 저폴리 덩어리 → 부드러운 반투명 스프라이트(성장·페이드)
+   ========================================================================== */
+var V3921 = { ver: '3.9.21', on: true, rack: null, forge: null, bow: null, pick: null, err: [], t: {}, cfg: { rackRotY: 0, forgeRotY: 0 } };
+
+function v3921Prep(root) {
+  root.traverse(function (o) {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+    var list = Array.isArray(o.material) ? o.material : [o.material];
+    for (var i = 0; i < list.length; i++) {
+      var m = list[i];
+      if (!m) continue;
+      if (!m.userData._v3921) {
+        var c = m.clone(); c.userData._v3921 = 1;
+        if (Array.isArray(o.material)) o.material[i] = c; else o.material = c;
+        m = c;
+      }
+      if (m.metalness !== undefined) m.metalness = 0;
+      if (m.roughness !== undefined) m.roughness = 0.86;
+      if (m.map) {
+        if (THREE.LinearEncoding !== undefined) m.map.encoding = THREE.LinearEncoding;
+        m.map.anisotropy = 4; m.map.needsUpdate = true;
+      }
+      m.needsUpdate = true;
+    }
+  });
+  return root;
+}
+function v3921Load(key, url, after) {
+  if (typeof THREE === 'undefined' || !THREE.GLTFLoader) { V3921.err.push('no-loader'); return; }
+  var t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  new THREE.GLTFLoader().load(url,
+    function (g) {
+      var s = g.scene || (g.scenes && g.scenes[0]);
+      if (!s) { V3921.err.push(key + ':empty'); return; }
+      V3921[key] = v3921Prep(s);
+      V3921.t[key] = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
+      if (V3921.afterLoad) V3921.afterLoad(key);
+      if (after) after(V3921[key]);
+    },
+    undefined,
+    function (e) { V3921.err.push(key + ':' + (e && e.message ? e.message : e)); });
+}
+
+/* ── ① 캠프 시설: 절차 메시는 숨기고 GLB 를 얹는다 ─────────────────── */
+function v3921AttachFacility(g, key, rotY) {
+  if (!g || !V3921[key]) return null;
+  if (!g.userData) g.userData = {};
+  if (g.userData.prop3d) return g.userData.prop3d;
+  var inst = V3921[key].clone(true);
+  inst.rotation.set(0, rotY || 0, 0);
+  inst.name = key + 'GLB';
+  /* 절차 메시(veg2Bake 가 만든 bake_* 그룹 포함)는 지우지 않고 숨긴다 → 폴백 */
+  var kids = g.children.slice();
+  g.add(inst);
+  for (var i = 0; i < kids.length; i++) {
+    var o = kids[i];
+    if (o === inst) continue;
+    if (o.isMesh || o.isGroup || o.type === 'Group') o.visible = false;
+  }
+  g.userData.prop3d = inst;
+  return inst;
+}
+function v3921FacilityAll() {
+  if (typeof structures === 'undefined') return { rack: 0, forge: 0 };
+  var n = { rack: 0, forge: 0 };
+  function tryOne(st) {
+    if (!st || !st.group) return;
+    if (st.type === 'dryingRack' && v3921AttachFacility(st.group, 'rack', V3921.cfg.rackRotY)) n.rack++;
+    if (st.type === 'smithBench' && v3921AttachFacility(st.group, 'forge', V3921.cfg.forgeRotY)) n.forge++;
+  }
+  for (var i = 0; i < structures.length; i++) tryOne(structures[i]);
+  if (typeof STRUCTS === 'object' && STRUCTS) {
+    for (var k in STRUCTS) {
+      var arr = STRUCTS[k] || [];
+      for (var j = 0; j < arr.length; j++) tryOne(arr[j]);
+    }
+  }
+  return n;
+}
+var _v3921MakeRack = makeDryingRack;
+makeDryingRack = function () {
+  var g = _v3921MakeRack();
+  try { v3921AttachFacility(g, 'rack', V3921.cfg.rackRotY); } catch (e) { V3921.err.push('rack:' + e.message); }
+  return g;
+};
+if (typeof STRUCT_DEF !== 'undefined' && STRUCT_DEF.dryingRack) STRUCT_DEF.dryingRack.make = makeDryingRack;
+var _v3921MakeSmith = makeSmithBench;
+makeSmithBench = function () {
+  var g = _v3921MakeSmith();
+  try { v3921AttachFacility(g, 'forge', V3921.cfg.forgeRotY); } catch (e) { V3921.err.push('forge:' + e.message); }
+  return g;
+};
+if (typeof STRUCT_DEF !== 'undefined' && STRUCT_DEF.smithBench) STRUCT_DEF.smithBench.make = makeSmithBench;
+
+/* ── ② 손 도구: 절차 활·곡괭이 → GLB (그립 규약 유지) ─────────────── */
+function v3921SwapTool(key, scale, rot) {
+  var g = player && player[key];
+  if (!g || !V3921[key]) return false;
+  var inst = V3921[key].clone(true);
+  inst.scale.setScalar(scale === undefined ? 1 : scale);
+  if (rot) inst.rotation.set(rot[0] || 0, rot[1] || 0, rot[2] || 0);
+  inst.name = key + 'GLB';
+  while (g.children.length) g.remove(g.children[0]);
+  g.add(inst);
+  g.traverse(function (o) { o.__v37keep = true; if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
+  g.userData.prop3d = inst;
+  return true;
+}
+/* 손 소켓(hand_r)은 월드 기준으로 기울어 있다 — 도구 로컬 +Y 를 월드 수직에 맞춘다.
+   한 번 맞추면 이후 팔 애니메이션은 그대로 상속되므로 세워진 채로 손을 따라간다. */
+function v3921Align(key, yawDeg) {
+  var g = player && player[key];
+  if (!g || !g.userData.prop3d) return false;
+  var pq = new THREE.Quaternion();
+  g.updateWorldMatrix(true, false);
+  g.getWorldQuaternion(pq);
+  var q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (yawDeg || 0) * Math.PI / 180);
+  g.userData.prop3d.quaternion.copy(pq.invert().multiply(q));
+  return true;
+}
+function v3921Tools() {
+  var b = v3921SwapTool('bow', 1.0, null);
+  if (b) {
+    /* 원화 재구성이 얕아 활등이 거의 일자(0.105 m) — 깊이만 2.2배로 늘려 활 실루엣을 살린다 */
+    player.bow.userData.prop3d.scale.set(2.2, 1.0, 1.0);
+    v3921Align('bow', 0);
+  }
+  /* 곡괭이는 손 소켓 각도 그대로 — 손에서 비스듬히 뻗어 앞에서도 보인다(뒤집으면 몸에 가린다) */
+  var p = v3921SwapTool('pick', 1.0, null);
+  if (typeof refreshTool === 'function') { try { refreshTool(); } catch (e) { } }
+  return { bow: b, pick: p };
+}
+/* 장착·외형 갱신 때마다 지금 포즈에서 다시 세운다(GLB 로드 시점의 팔 포즈는 idle 과 다를 수 있다) */
+var _v3921RefreshTool = refreshTool;
+refreshTool = function () {
+  _v3921RefreshTool();
+  try {
+    if (player.bow && player.bow.visible) { v3921Align('bow', 0); player.bow.userData.prop3d.scale.set(2.2, 1.0, 1.0); }
+    /* pick 은 소켓 그대로 */
+  } catch (e) { }
+};
+/* 히어로 GLB 가 장비를 손 본에 옮길 때마다 정렬을 다시 잡는다 */
+var _v3921MountGear = heroMountGear;
+heroMountGear = function (root) {
+  _v3921MountGear(root);
+  try {
+    v3921Align('bow', 0);
+    if (player.bow && player.bow.userData.prop3d) player.bow.userData.prop3d.scale.set(2.2, 1.0, 1.0);
+  } catch (e) { V3921.err.push('align:' + e.message); }
+};
+V3921.afterLoad = function (key) {
+  try {
+    if (key === 'rack' || key === 'forge') v3921FacilityAll();
+    if (key === 'bow' || key === 'pick') v3921Tools();
+  } catch (e) { V3921.err.push('after:' + e.message); }
+};
+
+/* ── ③ 모닥불 연기: 각진 ico0 덩어리 → 부드러운 반투명 스프라이트 ────── */
+var V3921_SMOKE_TEX = null;
+function v3921SmokeTex() {
+  if (V3921_SMOKE_TEX) return V3921_SMOKE_TEX;
+  if (typeof v3910SmokeTex === 'function') { V3921_SMOKE_TEX = v3910SmokeTex(); return V3921_SMOKE_TEX; }
+  var S = 128, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  var c = cv.getContext('2d');
+  var g = c.createRadialGradient(S / 2, S / 2, 1, S / 2, S / 2, S / 2);
+  g.addColorStop(0, 'rgba(246,244,238,0.55)');
+  g.addColorStop(0.55, 'rgba(240,238,230,0.20)');
+  g.addColorStop(1, 'rgba(232,230,224,0)');
+  c.fillStyle = g; c.fillRect(0, 0, S, S);
+  var t = new THREE.CanvasTexture(cv);
+  t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter;
+  V3921_SMOKE_TEX = t;
+  return t;
+}
+spawnSmoke = function (x, y, z) {
+  V3921.spawns = (V3921.spawns || 0) + 1;
+  var tex = v3921SmokeTex();
+  var mat = new THREE.SpriteMaterial({ map: tex, color: 0xf0ede4, transparent: true, opacity: 0.0, depthWrite: false, fog: true });
+  var sp = new THREE.Sprite(mat);
+  sp.renderOrder = 2.6;
+  sp.position.set(x, y, z);
+  scene.add(sp);
+  fx.push({
+    mesh: sp, fxMat: mat, life: 0, max: rnd(2.2, 3.1),
+    vx: rnd(-0.16, 0.16), vy: rnd(0.55, 0.95), vz: rnd(-0.16, 0.16),
+    spin: 0, grav: -0.10, smoke: true, soft: true,
+    opa0: rnd(0.34, 0.44), s0: rnd(0.30, 0.44), s1: rnd(1.35, 1.85),
+    swirl: rnd(0.5, 1.2), sw0: rnd(0, TAU)
+  });
+};
+var _v3921UpdateFx = updateFx;
+updateFx = function (dt) {
+  V3921.fxTicks = (V3921.fxTicks || 0) + 1;
+  _v3921UpdateFx(dt);
+  for (var i = 0; i < fx.length; i++) {
+    var f = fx[i];
+    if (!f.soft || !f.mesh) continue;
+    var k = Math.min(1, f.life / f.max);
+    var sc = (f.s0 || 0.3) + k * (f.s1 || 1.4) * 0.55;
+    f.mesh.scale.set(sc, sc * 1.04, 1);
+    /* 옅게 나타나 부풀며 흩어지고 끝에서 사라진다 */
+    f.mesh.material.opacity = (f.opa0 || 0.26) * Math.min(1, k * 5.5) * Math.pow(1 - k, 1.30);
+    f.mesh.position.x += Math.sin((f.sw0 || 0) + k * 3.2) * (f.swirl || 0.8) * dt * 0.15;
+  }
+};
+
+/* ── ④ 프리로드 ────────────────────────────────────────────────────── */
+setTimeout(function () {
+  v3921Load('rack', './assets/props/rack_ai.glb');
+  setTimeout(function () { v3921Load('forge', './assets/props/forge_ai.glb'); }, 380);
+  setTimeout(function () { v3921Load('bow', './assets/props/bow_ai.glb'); }, 820);
+  setTimeout(function () { v3921Load('pick', './assets/props/pick_ai.glb'); }, 1180);
+}, 1500);
+
+/* ── ⑤ 검수 API ────────────────────────────────────────────────────── */
+window.__game = window.__game || {};
+window.__game.v3921 = {
+  info: function () {
+    function d(o) { if (!o) return null; var b = new THREE.Box3().setFromObject(o); var s = b.getSize(new THREE.Vector3()); return [+s.x.toFixed(3), +s.y.toFixed(3), +s.z.toFixed(3)]; }
+    var fac = { rack: 0, forge: 0 };
+    if (typeof structures !== 'undefined') {
+      for (var i = 0; i < structures.length; i++) {
+        var st = structures[i];
+        if (!st || !st.group) continue;
+        if (st.type === 'dryingRack' && st.group.userData && st.group.userData.prop3d) fac.rack++;
+        if (st.type === 'smithBench' && st.group.userData && st.group.userData.prop3d) fac.forge++;
+      }
+    }
+    return {
+      ver: V3921.ver, err: V3921.err.slice(0, 6), ms: V3921.t,
+      box: { rack: d(V3921.rack), forge: d(V3921.forge), bow: d(V3921.bow), pick: d(V3921.pick) },
+      placed: fac,
+      tools: { bow: !!(player && player.bow && player.bow.userData.prop3d), pick: !!(player && player.pick && player.pick.userData.prop3d) },
+      hand: player ? {
+        wep: (typeof equippedWeapon === 'function' ? equippedWeapon() : null),
+        bowVis: !!(player.bow && player.bow.visible), bowBox: d(player.bow), bowN: player.bow ? player.bow.children.length : -1,
+        pickVis: !!(player.pick && player.pick.visible), pickBox: d(player.pick), pickN: player.pick ? player.pick.children.length : -1
+      } : null,
+      smoke: fx.filter(function (f) { return f.soft; }).length
+    };
+  },
+  place: function (type, dx, dz) {
+    var x = player.pos.x + (dx || 1.8), z = player.pos.z + (dz || 1.2);
+    var st = placeStructure(type, x, z, 0);
+    return st ? { x: +st.x.toFixed(2), z: +st.z.toFixed(2), glb: !!(st.group && st.group.userData && st.group.userData.prop3d) } : null;
+  },
+  attachAll: v3921FacilityAll,
+  /* 시설 GLB 를 켜고 끈다(비교용) */
+  part: function (type, on) {
+    var a = structures.filter(function (s) { return s.type === type; });
+    var st = a[a.length - 1];
+    if (!st || !st.group) return 'none';
+    var u = st.group.userData || {};
+    var n = 0;
+    for (var i = 0; i < st.group.children.length; i++) {
+      var o = st.group.children[i];
+      if (o === u.prop3d) o.visible = !!on; else o.visible = !on;
+      n++;
+    }
+    return n;
+  },
+  equip: function (id) {
+    try {
+      if (id) { S.inv[id] = Math.max(1, S.inv[id] || 0); S.tools[id] = true; }
+      S.equip.weapon = id;
+      if (typeof refreshTool === 'function') refreshTool();
+      return equippedWeapon();
+    } catch (e) { return 'err:' + e.message; }
+  },
+  toolRot: function (key, x, y, z) {
+    var g = player && player[key]; if (!g || !g.userData.prop3d) return 'none';
+    g.userData.prop3d.rotation.set(x || 0, y || 0, z || 0);
+    return [+g.userData.prop3d.rotation.x.toFixed(3), +g.userData.prop3d.rotation.y.toFixed(3), +g.userData.prop3d.rotation.z.toFixed(3)];
+  },
+  toolScale: function (key, s) {
+    var g = player && player[key]; if (!g || !g.userData.prop3d) return 'none';
+    g.userData.prop3d.scale.setScalar(s || 1); return s;
+  },
+  toolScale3: function (key, x, y, z) {
+    var g = player && player[key]; if (!g || !g.userData.prop3d) return 'none';
+    g.userData.prop3d.scale.set(x, y, z); return [x, y, z];
+  },
+  axis: function (key) {
+    var g = player && player[key]; if (!g || !g.userData.prop3d) return 'none';
+    var inst = g.userData.prop3d;
+    g.updateMatrixWorld(true);
+    var e = inst.matrixWorld.elements;
+    var L = Math.hypot(e[4], e[5], e[6]) || 1;
+    return { y: [+(e[4] / L).toFixed(2), +(e[5] / L).toFixed(2), +(e[6] / L).toFixed(2)], pos: [+e[12].toFixed(2), +e[13].toFixed(2), +e[14].toFixed(2)] };
+  },
+  align: function (key, yawDeg) { return v3921Align(key, yawDeg); },
+  /* 시설 GLB 180° 돌려보기(앞면 확인) */
+  facRot: function (type, deg) {
+    var a = structures.filter(function (s) { return s.type === type; });
+    var st = a[a.length - 1];
+    if (!st || !st.group || !st.group.userData.prop3d) return 'none';
+    st.group.userData.prop3d.rotation.y = (deg || 0) * Math.PI / 180;
+    return deg || 0;
+  },
+  smokeNear: function () {
+    var n = 0;
+    for (var i = 0; i < fx.length; i++) if (fx[i].soft) n++;
+    return n;
+  },
+  debug: function () { return { ticks: V3921.fxTicks || 0, spawns: V3921.spawns || 0, smoke: this.smokeNear(), fires: (typeof structures!=='undefined'? structures.filter(function(s){return s.type==='campfire';}).length:0), lit: (typeof structures!=='undefined'? structures.filter(function(s){return s.type==='campfire'&&s.lit;}).length:0) }; },
+  /* 검수용 — 연기를 손으로 뿌려 본다 */
+  smokeTest: function () {
+    var before = fx.length, softBefore = this.smokeNear();
+    for (var i = 0; i < 4; i++) spawnSmoke(player.pos.x + rnd(-0.4, 0.4), player.pos.y + 1.4 + i * 0.2, player.pos.z + 2.0);
+    var sp = null, mat = null, tex = null;
+    for (var k = fx.length - 1; k >= 0; k--) {
+      if (fx[k].soft) {
+        sp = fx[k].mesh; mat = sp.material; tex = mat.map;
+        break;
+      }
+    }
+    return {
+      before: before, softBefore: softBefore, after: fx.length, softAfter: this.smokeNear(),
+      isSprite: !!(sp && sp.isSprite), opacity: mat ? +mat.opacity.toFixed(3) : null,
+      tex: tex ? [tex.image && tex.image.width, tex.image && tex.image.height, !!tex.image] : null,
+      scale: sp ? [+sp.scale.x.toFixed(2), +sp.scale.y.toFixed(2)] : null
+    };
   }
 };
 
