@@ -3290,7 +3290,7 @@ body.targeting .toasts{top:calc(env(safe-area-inset-top) + 172px) !important}
       </div>
       <div class="startSaveLine" id="startSaveLine"><span>저장 없음 · 새로 시작해요</span></div>
     </div>
-    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.25 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
+    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.26 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
   </div>
 
   <div class="slotPanel" id="slotPanel">
@@ -8761,7 +8761,32 @@ function vegTree(scale) {
     clumps.push([pts[NP].x + (Math.random() - 0.5) * 1.2, H * (0.93 + Math.random() * 0.17), pts[NP].z + (Math.random() - 0.5) * 1.2,
       1.05 + Math.random() * (giant ? 1.0 : 0.6), 0.80 + Math.random() * 0.40, 1.05 + Math.random() * (giant ? 1.0 : 0.6)]);
   }
-  var nLeaf = giant ? 2700 : 2050;
+  /* 🍃 v3.9.26 — 수관 테두리 실루엣: 큰 덩이들이 같은 반경에 모여 '매끈한 돔'이 되던 것을,
+     반경을 안팎으로 넘나드는 잔덩이(rim)와 수관 아래 처진 덩이(low)로 풀어 준다. */
+  var rimR2 = 0;
+  for (var cr2 = 0; cr2 < clumps.length; cr2++) {
+    var q2 = clumps[cr2];
+    var d2 = Math.sqrt(q2[0] * q2[0] + q2[2] * q2[2]) + Math.max(q2[3], q2[5]) * 0.92;
+    if (d2 > rimR2) rimR2 = d2;
+  }
+  var rimN = giant ? 11 : 9;
+  for (var rm = 0; rm < rimN; rm++) {
+    var ra2 = (rm / rimN) * TAU + Math.random() * 0.55 + seed;
+    var rrd = rimR2 * (0.70 + Math.random() * 0.40);
+    var rry = H * (0.72 + Math.random() * 0.40);
+    var rrs = (giant ? 0.52 : 0.40) + Math.random() * (giant ? 0.58 : 0.42);
+    clumps.push([Math.cos(ra2) * rrd + bendX * 0.5, rry, Math.sin(ra2) * rrd + bendZ * 0.5,
+      rrs, rrs * (0.68 + Math.random() * 0.34), rrs]);
+  }
+  var lowN = giant ? 5 : 3;
+  for (var lw = 0; lw < lowN; lw++) {
+    var la = Math.random() * TAU;
+    var lrd = rimR2 * (0.55 + Math.random() * 0.35);
+    var lrs = (giant ? 0.62 : 0.50) + Math.random() * 0.35;
+    clumps.push([Math.cos(la) * lrd + bendX * 0.5, H * (0.46 + Math.random() * 0.16), Math.sin(la) * lrd + bendZ * 0.5,
+      lrs, lrs * 0.82, lrs]);
+  }
+  var nLeaf = giant ? 3350 : 2600;
   for (var c = 0; c < clumps.length; c++) {
     var cl = clumps[c];
     vegClumpLeaves(leaf, cl[0], cl[1], cl[2], cl[3], cl[4], cl[5], Math.round(nLeaf / clumps.length), 0.16, 0.28);
@@ -45699,7 +45724,7 @@ try {
 (function () {
   var f = $id('startFoot');
   if (!f) return;
-  f.innerHTML = 'WILD LIFE · v3.9.25 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
+  f.innerHTML = 'WILD LIFE · v3.9.26 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
 })();
 
 /* ── 8) 검수 API ─────────────────────────────────────────────── */
@@ -53780,6 +53805,419 @@ window.__game.v3925 = {
     });
     out.sort(function (a, b) { return b.up - a.up; });
     return out.slice(0, 40);
+  }
+};
+
+/* ══════════════════════════════════════════════════════════════════════
+   🖌 v3.9.26 — '낮은 다발' 잔디 아틀라스 + 둥근 다발 지오메트리
+   · v3.9.12 아틀라스는 256 셀 안에 길이 60~125 px 의 '바늘' 잎을 흩뿌려
+     조감에서 잎 하나하나가 가는 선(서리 결·마른 짚)으로 읽혔다.
+   · 여기서는 (1) 잎을 짧고(24~78 px) 넓게(4~11 px), 밑동에서 바깥으로
+     휘어 나가는 부챗살로 다시 그리고 (2) 다발 밑동에 저알파 '덩어리'를
+     깔아 잎 사이 틈을 메운다 → 멀리서 '부드러운 낮은 술'로 뭉친다.
+   · 색은 거의 흰색(밝기 결만). 실제 초록은 버텍스 셰이더 그라데이션이 정한다.
+   ══════════════════════════════════════════════════════════════════════ */
+var V3926 = { ver: '3.9.26', err: [], atlas: null, geo: null, applied: 0, tone: null, rows: null };
+
+function v3926GrassAtlas() {
+  var C = 256, S = 512;
+  var cv = document.createElement('canvas'); cv.width = cv.height = S;
+  var c = cv.getContext('2d');
+  c.clearRect(0, 0, S, S);
+  var seed = 20261203;
+  function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+
+  /* 한 가닥 — 밑동에서 끝으로 좁아지는 붓 모양 */
+  function blade(x0, y0, len, wid, ang, bend, alpha, tone) {
+    if (wid < 0.55) wid = 0.55;
+    var steps = 7, pts = [], i;
+    for (i = 0; i <= steps; i++) {
+      var t = i / steps;
+      var x = x0 + Math.sin(ang) * len * t + bend * t * t * len;
+      var y = y0 - Math.cos(ang) * len * t;
+      pts.push([x, y, wid * Math.pow(1 - t, 1.15)]);
+    }
+    var L = [], R = [];
+    for (i = 0; i < pts.length; i++) {
+      var p0 = pts[Math.min(pts.length - 1, i + 1)], p1 = pts[Math.max(0, i - 1)];
+      var dx = p0[0] - p1[0], dy = p0[1] - p1[1];
+      var l = Math.sqrt(dx * dx + dy * dy) || 1;
+      var nx = -dy / l, ny = dx / l;
+      L.push([pts[i][0] + nx * pts[i][2], pts[i][1] + ny * pts[i][2]]);
+      R.push([pts[i][0] - nx * pts[i][2], pts[i][1] - ny * pts[i][2]]);
+    }
+    function tone_(v, a) {
+      var q = Math.min(255, Math.round(v));
+      return 'rgba(' + q + ',' + q + ',' + Math.round(q * 0.96) + ',' + a + ')';
+    }
+    var g = c.createLinearGradient(x0, y0, x0, y0 - len);
+    /* 🖌 v3.9.13 — 밑동 206→240: 밝기 차이를 좁혀 어두운 밑동 얼룩이 안 생긴다 */
+    g.addColorStop(0, tone_(234 * tone, alpha));
+    g.addColorStop(0.55, tone_(242 * tone, alpha));
+    g.addColorStop(1, tone_(246 * tone, alpha));
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(L[0][0], L[0][1]);
+    for (i = 1; i < L.length; i++) c.lineTo(L[i][0], L[i][1]);
+    for (i = R.length - 1; i >= 0; i--) c.lineTo(R[i][0], R[i][1]);
+    c.closePath();
+    c.fill();
+  }
+
+  /* 다발 하나 — 뒤쪽 옅은 잎 + 앞쪽 진한 잎 (같은 hue, 밝기만 다르다) */
+  function tuft(cell, clusters, per, hMin, hMax, widMin, widMax, lean) {
+    var ox = (cell % 2) * C, oy = ((cell / 2) | 0) * C;
+    c.save();
+    c.beginPath(); c.rect(ox + 1, oy + 1, C - 2, C - 2); c.clip();
+    /* 뒤 레이어 */
+    for (var b = 0; b < clusters * 4; b++) {
+      var bx0 = ox + C * 0.10 + rnd() * C * 0.80;
+      blade(bx0, oy + C - 2, C * (0.21 + rnd() * 0.21),
+        (widMin + rnd() * (widMax - widMin)) * 1.35,
+        (rnd() - 0.5) * lean * 1.25, (rnd() - 0.5) * 0.40, 0.80, 0.975 + rnd() * 0.025);
+    }
+    /* 앞 레이어 */
+    for (var cl = 0; cl < clusters; cl++) {
+      var cx = ox + C * 0.13 + (cl / Math.max(1, clusters - 1)) * C * 0.74 + (rnd() - 0.5) * 14;
+      for (var k = 0; k < per; k++) {
+        var ang = (rnd() - 0.5) * lean;
+        var len = C * (hMin + rnd() * (hMax - hMin));
+        var wid = widMin + rnd() * (widMax - widMin);
+        var sx = cx + (rnd() - 0.5) * C * 0.17;
+        var sy = oy + C - 2 - rnd() * 7;
+        blade(sx, sy, len, wid, ang, (rnd() - 0.5) * 0.55, 1.0, 0.985 + rnd() * 0.015);
+      }
+    }
+    c.restore();
+  }
+  /* 🖌 v3.9.26 — 잎을 '바늘'이 아니라 '낮은 붓'으로: 폭 1.5~3.2px → 2.4~5.0px,
+     길이는 10~15% 줄이고 개수는 조금 늘렸다. 조감에서 잎 하나가 가는 선(서리 결)으로
+     남던 것을, 굵고 짧은 붓자락이 서로 겹쳐 '부드러운 다발'로 읽히게. */
+  tuft(0, 7, 13, 0.35, 0.84, 2.4, 4.8, 0.46);
+  tuft(1, 7, 14, 0.30, 0.80, 2.2, 4.4, 0.62);
+  tuft(2, 8, 13, 0.25, 0.71, 2.6, 5.0, 0.78);
+  tuft(3, 7, 15, 0.39, 0.90, 2.2, 4.2, 0.44);
+
+  /* 빈 픽셀은 밝은 색 + 알파 0 그대로 — 밉맵이 검게 뭉치지도, 회색 안개로 뜨지도 않게 */
+  var d = c.getImageData(0, 0, S, S), a = d.data;
+  for (var i2 = 0; i2 < a.length; i2 += 4) {
+    if (a[i2 + 3] < 6) { a[i2] = 244; a[i2 + 1] = 248; a[i2 + 2] = 232; a[i2 + 3] = 0; }
+  }
+  c.putImageData(d, 0, 0);
+
+  return v3912DataTex(cv);
+}
+
+/* 다발 지오메트리 — 3장 카드 (바닥 깔개는 v3.9.12 처럼 '초록 판'이 되어 뺐다)
+   · 카드는 위로 갈수록 아주 조금만 좁힌 '둥근 돔' (v3.9.12 끝 0.40 은 조감에서 가시)
+   · 바닥 깔개: y 0.04 에 아주 옅게 깔리는 수평 쿼드(셀 아랫단). 위에서 볼 때
+     카드가 '선'으로만 보이던 자리를 잔디 질감으로 메워, 이웃 다발끼리 이어진다. */
+function v3926TuftGeo(cards, cells) {
+  var rows = [[0, 1.00], [0.55, 0.96], [1.0, 0.58]];
+  var pos = [], nor = [], col = [], uv = [], idx = [], gy = [];
+  for (var i = 0; i < cards; i++) {
+    var a2 = (i / cards) * Math.PI;
+    var dx = Math.cos(a2), dz = Math.sin(a2);
+    var r = v2rect(V3910_GRASS_CELLS[cells[i % cells.length]], 512, 512, 3);
+    var base = pos.length / 3;
+    for (var s = 0; s < rows.length; s++) {
+      var t = rows[s][0], wv = 0.42 * rows[s][1], y = t;
+      pos.push(-dx * wv, y, -dz * wv); pos.push(dx * wv, y, dz * wv);
+      for (var q = 0; q < 2; q++) { nor.push(0, 1, 0); col.push(1, 1, 1); gy.push(t); }
+      uv.push(r.u0, r.v0 + (r.v1 - r.v0) * t);
+      uv.push(r.u1, r.v0 + (r.v1 - r.v0) * t);
+    }
+    for (var b = 0; b < rows.length - 1; b++) {
+      var i0 = base + b * 2;
+      idx.push(i0, i0 + 1, i0 + 3, i0, i0 + 3, i0 + 2);
+    }
+  }
+  var g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('aGY', new THREE.Float32BufferAttribute(gy, 1));
+  g.setIndex(idx);
+  g.computeBoundingSphere();
+  return g;
+}
+
+/* ── 적용: 아틀라스 교체 → 지오메트리·모양 교체 → 지면에 녹는 톤 ──────── */
+V3926.shape = { sx: 1.12, sy: 0.98, op: 1.0 };
+V3926.atlas = (function () {
+  try {
+    var tex = v3912DataTex(v3926GrassAtlas());
+    tex.anisotropy = 4;
+    V3910.grassTex = tex;
+    if (typeof V3910_GRASS_MAT !== 'undefined' && V3910_GRASS_MAT) {
+      V3910_GRASS_MAT.map = tex; V3910_GRASS_MAT.needsUpdate = true;
+    }
+    return true;
+  } catch (e) { V3926.err.push('atlas:' + e.message); return false; }
+})();
+
+/* 톤 — 지면(g1~g3) 바로 아래·같은 높이에 앉힌다:
+   끝이 지면보다 밝으면 '서리', 밑동이 어두우면 '마른 짚'으로 읽힌다.
+   (v3925GrassTone 은 같은 IIFE 의 함수 선언이지만 블록 스코프에서 안 잡혀
+    유니폼을 직접 만진다 — v3925GrassTone 이 하는 일과 같다) */
+function v3926Tone(R, M, T) {
+  var r = R || V3926.toneR, m = M || V3926.toneM, t = T || V3926.toneT;
+  try {
+    V3912PAL.grassRoot = r; V3912PAL.grassMid = m; V3912PAL.grassTip = t;
+    V3912U.root.value.set(r[0], r[1], r[2]);
+    V3912U.mid.value.set(m[0], m[1], m[2]);
+    V3912U.tip.value.set(t[0], t[1], t[2]);
+    V3926.tone = { root: r, mid: m, tip: t };
+  } catch (e) { V3926.err.push('tone:' + e.message); }
+  return V3926.tone;
+}
+V3926.toneR = [0.163, 0.190, 0.165];
+V3926.toneM = [0.186, 0.219, 0.190];
+V3926.toneT = [0.200, 0.236, 0.204];
+
+/* 다발 모양 — 이미 지어졌거나(isle 전환) 새로 지어진 메시 모두 한 번씩만 */
+function v3926ShapeMesh(mesh) {
+  if (!mesh || !mesh.count || (mesh.userData && mesh.userData.v3926shape)) return 0;
+  var S = V3926.shape, mm = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+  for (var i = 0; i < mesh.count; i++) {
+    mesh.getMatrixAt(i, mm); mm.decompose(p, q, sc);
+    sc.x = Math.abs(sc.x) * S.sx; sc.z = Math.abs(sc.z) * S.sx; sc.y = Math.abs(sc.y) * S.sy;
+    mm.compose(p, q, sc); mesh.setMatrixAt(i, mm);
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.userData.v3926shape = 1;
+  return mesh.count | 0;
+}
+function v3926ShapeAll() {
+  var n = 0;
+  try {
+    if (!V3926.geo) V3926.geo = v3926TuftGeo(3, [0, 1, 2, 3]);
+    for (var k in V3910.grass) {
+      var m = V3910.grass[k];
+      if (!m) continue;
+      if (m.geometry !== V3926.geo) m.geometry = V3926.geo;
+      n += v3926ShapeMesh(m);
+    }
+    if (V3910_GRASS_MAT && V3910_GRASS_MAT.opacity !== V3926.shape.op) {
+      V3910_GRASS_MAT.opacity = V3926.shape.op; V3910_GRASS_MAT.needsUpdate = true;
+    }
+  } catch (e) { V3926.err.push('shape:' + e.message); }
+  return n;
+}
+
+/* 월드는 이 블록보다 먼저 지어진다 → 지금 있는 다발에 바로 적용 */
+v3926Tone();
+V3926.shaped = v3926ShapeAll();
+
+/* 섬을 옮겨 새로 심는 잔디도 같은 모양·톤으로 */
+try {
+  var _v3926BuildIsle = v3910BuildIsle;
+  v3910BuildIsle = function (isle) {
+    var r = _v3926BuildIsle(isle);
+    try { v3926Tone(); v3926ShapeAll(); V3926.isleBuilds = (V3926.isleBuilds | 0) + 1; } catch (e) { }
+    return r;
+  };
+} catch (e) { V3926.err.push('isle:' + e.message); }
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   📦 v3.9.26 — 나무 상자 뚜껑 힌지 GLB 재도전 (9회차 '떠 있는 판' 롤백 이후)
+   · 모델: chest9 (Hunyuan3D-2.1) — 이음선 z 에서 몸통/뚜껑을 bisect 로 깔끔히
+     나누고, 뚜껑 원점을 '뒤쪽 위 모서리(힌지)'에 둔 GLB. 닫힌 상태에서 틈 없음.
+   · 9회차 인게임 실패는 노드 공간 해석 차이였다(뚜껑이 이중 오프셋으로 이탈).
+     여기서는 노드 행렬을 믿지 않고 **월드 바운딩박스 → inst 로컬**로 힌지를
+     다시 계산하고 `Object3D.attach` 로 축을 옮긴다(중첩 변환에 안전).
+   ====================================================================== */
+V3926.chest = null; V3926.chestErr = null; V3926.chests = 0;
+function v3926Prep(root) {
+  root.traverse(function (o) {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+    var list = Array.isArray(o.material) ? o.material : [o.material], i;
+    for (i = 0; i < list.length; i++) {
+      var m = list[i];
+      if (!m) continue;
+      if (!m.userData._v3926) { var c = m.clone(); c.userData._v3926 = 1; if (Array.isArray(o.material)) o.material[i] = c; else o.material = c; m = c; }
+      if (m.metalness !== undefined) m.metalness = 0;
+      if (m.roughness !== undefined) m.roughness = 0.88;
+      if (m.map) { if (THREE.LinearEncoding !== undefined) m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; m.map.needsUpdate = true; }
+      m.needsUpdate = true;
+    }
+  });
+  return root;
+}
+function v3926ChestAttach(g) {
+  if (!g || !V3926.chest) return null;
+  if (!g.userData) g.userData = {};
+  if (g.userData.chest3d) return g.userData.chest3d;
+  var inst = V3926.chest.clone(true);
+  inst.name = 'chestGLB';
+  inst.position.set(0, 0, 0); inst.rotation.set(0, 0, 0); inst.scale.set(1, 1, 1);
+  var kids = g.children.slice();
+  g.add(inst);
+  /* 절차 상자·뚜껑은 숨김 폴백으로 남긴다(로딩 실패·복구용) */
+  for (var i = 0; i < kids.length; i++) {
+    var o = kids[i];
+    if (o !== inst && (o.isMesh || o.isGroup)) o.visible = false;
+  }
+  g.traverse(function (o) { o.__v37keep = true; });
+  g.userData.prop3d = inst;
+  g.userData.chest3d = inst;
+
+  /* ── 힌지: 월드 bbox → inst 로컬 (뒤쪽 위 모서리 = x중심, y=min, z=max) ── */
+  var lid = inst.getObjectByName('chest_lid');
+  var pivot = null;
+  if (lid) {
+    g.updateMatrixWorld(true);
+    var box = new THREE.Box3().setFromObject(lid);
+    var inv = new THREE.Matrix4().copy(inst.matrixWorld).invert();
+    box.applyMatrix4(inv);
+    var hinge = new THREE.Vector3((box.min.x + box.max.x) * 0.5, box.min.y, box.max.z);
+    pivot = new THREE.Group(); pivot.name = 'chestHinge';
+    inst.add(pivot); inst.updateMatrixWorld(true); pivot.updateMatrixWorld(true);
+    pivot.position.copy(hinge);
+    pivot.updateMatrixWorld(true);
+    pivot.attach(lid);          /* 월드 변환 유지한 채 축을 힌지로 옮긴다 */
+    pivot.rotation.x = 0;
+    g.userData.hinge3d = pivot;
+    g.userData.hingeInfo = { hinge: [+hinge.x.toFixed(3), +hinge.y.toFixed(3), +hinge.z.toFixed(3)] };
+  }
+  V3926.chests++;
+  return inst;
+}
+function v3926ChestAll() {
+  var n = 0;
+  function one(st) {
+    /* 나무 상자(chest)만 — 금속 박스·큰 박스는 다른 모델이라 건드리지 않는다 */
+    if (!st || !st.group || st.type !== 'chest') return;
+    if (v3926ChestAttach(st.group)) n++;
+  }
+  try { if (typeof structures !== 'undefined' && structures) for (var i = 0; i < structures.length; i++) one(structures[i]); } catch (e) { V3926.err.push('ca1:' + e.message); }
+  try { if (typeof STRUCTS === 'object' && STRUCTS) for (var k in STRUCTS) { var arr = STRUCTS[k] || []; for (var j = 0; j < arr.length; j++) one(arr[j]); } } catch (e) { V3926.err.push('ca2:' + e.message); }
+  return n;
+}
+/* 뚜껑 열림 동기화 — 게임 lidT(0~1)를 힌지 회전으로 옮긴다(+x 가 앞쪽을 든다) */
+V3926.lidT = 0; V3926.force = null;
+function v3926LidTick() {
+  if (typeof structures === 'undefined' || !structures) return;
+  for (var i = 0; i < structures.length; i++) {
+    var s = structures[i];
+    if (!s || !s.group || !s.group.userData) continue;
+    var h = s.group.userData.hinge3d;
+    if (!h) continue;
+    var t = s.lidT || 0;
+    h.rotation.x = (V3926.force === null || V3926.force === undefined) ? (1.15 * t) : V3926.force;
+    V3926.lidT = t;
+  }
+}
+try {
+  var _v3926UpdSt = updateStructures;
+  updateStructures = function (dt, t) {
+    _v3926UpdSt(dt, t);
+    try { v3926LidTick(); } catch (e) { V3926.err.push('lid:' + e.message); }
+  };
+} catch (e) { V3926.err.push('upd:' + e.message); }
+/* makeChest 를 지나는 모든 경로(배치·세이브 복원)에 적용 */
+try {
+  var _v3926MakeChest = makeChest;
+  makeChest = function () {
+    var g = _v3926MakeChest();
+    try { v3926ChestAttach(g); } catch (e) { V3926.err.push('chest:' + e.message); }
+    return g;
+  };
+  if (typeof STRUCT_DEF !== 'undefined' && STRUCT_DEF.chest) STRUCT_DEF.chest.make = makeChest;
+} catch (e) { V3926.err.push('mk:' + e.message); }
+
+/* GLB 로드 */
+try {
+  if (typeof THREE !== 'undefined' && THREE.GLTFLoader) {
+    var t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    new THREE.GLTFLoader().load('assets/props/chest_ai.glb', function (gl) {
+      var s = gl.scene || (gl.scenes && gl.scenes[0]);
+      if (!s) { V3926.chestErr = 'empty'; return; }
+      V3926.chest = v3926Prep(s);
+      V3926.chestMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
+      try { v3926ChestAll(); } catch (e) { V3926.err.push('ca:' + e.message); }
+    }, undefined, function (e) { V3926.chestErr = (e && e.message) || String(e); });
+  } else V3926.chestErr = 'no-loader';
+} catch (e) { V3926.chestErr = 'load:' + e.message; }
+
+/* ── 검수 API ───────────────────────────────────────────────────────── */
+window.__game.v3926 = {
+  info: function () {
+    var m = V3910_GRASS_MAT;
+    return {
+      ver: V3926.ver, err: V3926.err, atlas: !!V3910.grassTex,
+      texSize: V3910.grassTex ? [V3910.grassTex.image.width, V3910.grassTex.image.height] : null,
+      mapOn: !!(m && m.map === V3910.grassTex), opacity: m ? m.opacity : null,
+      geo: V3926.geo ? V3926.geo.attributes.position.count : null,
+      tone: V3926.tone, shape: V3926.shape, shaped: V3926.shaped | 0, isleBuilds: V3926.isleBuilds | 0,
+      chest: { on: !!V3926.chest, ms: V3926.chestMs || null, err: V3926.chestErr, placed: V3926.chests | 0, lidT: +(V3926.lidT || 0).toFixed(2) },
+      grass: (function () { var o = {}; for (var k in V3910.grass) { var g = V3910.grass[k]; if (g) o[k] = g.count | 0; } return o; })()
+    };
+  },
+  tone: function (r, m, t) { return v3926Tone(r, m, t); },
+  chestInfo: function () {
+    var out = [];
+    try {
+      for (var i = 0; i < structures.length; i++) {
+        var st = structures[i];
+        if (!st || !st.group || !st.group.userData || !st.group.userData.hinge3d) continue;
+        var h = st.group.userData.hinge3d, lid = h.children[0];
+        st.group.updateMatrixWorld(true);
+        var hw = new THREE.Vector3(); h.getWorldPosition(hw);
+        var lb = lid ? new THREE.Box3().setFromObject(lid) : null;
+        var bb = new THREE.Box3().setFromObject(st.group);
+        out.push({ type: st.type, lidT: +(st.lidT || 0).toFixed(2), rotX: +h.rotation.x.toFixed(3),
+          hingeW: [+hw.x.toFixed(2), +hw.y.toFixed(2), +hw.z.toFixed(2)],
+          hingeLocal: st.group.userData.hingeInfo ? st.group.userData.hingeInfo.hinge : null,
+          lidSize: lb ? [+(lb.max.x - lb.min.x).toFixed(2), +(lb.max.y - lb.min.y).toFixed(2), +(lb.max.z - lb.min.z).toFixed(2)] : null,
+          chestSize: [+(bb.max.x - bb.min.x).toFixed(2), +(bb.max.y - bb.min.y).toFixed(2), +(bb.max.z - bb.min.z).toFixed(2)] });
+      }
+    } catch (e) { out.push('err:' + e.message); }
+    return { loaded: !!V3926.chest, err: V3926.chestErr, list: out };
+  },
+  /* 실제 게임 경로로 상자를 연다(검수용) — updateStructures 가 lidT 를 1 로 끌어올린다 */
+  chestOpen: function () {
+    for (var i = 0; i < structures.length; i++) {
+      var s2 = structures[i];
+      if (s2 && s2.type === 'chest' && s2.group && s2.group.userData && s2.group.userData.hinge3d) {
+        try { openChest(s2); } catch (e) { return 'err:' + e.message; }
+        return { opened: true, x: +s2.x.toFixed(2), z: +s2.z.toFixed(2) };
+      }
+    }
+    return { opened: false };
+  },
+  chestClose: function () { try { closeSheet(); } catch (e) { } return 'ok'; },
+  /* 검수용 — 시트를 닫아도 뚜껑을 원하는 각도로 고정 */
+  lidForce: function (rad) {
+    V3926.force = (rad === null || rad === undefined) ? null : +rad;
+    v3926LidTick();
+    return { force: V3926.force };
+  },
+  lid: function (t) {
+    var n = 0;
+    for (var i = 0; i < structures.length; i++) { var s2 = structures[i]; if (s2 && s2.group && s2.group.userData && s2.group.userData.hinge3d) { s2.lidT = t; n++; } }
+    v3926LidTick();
+    return { set: n, t: t };
+  },
+  atlas: function () { try { return v3926GrassAtlas().toDataURL('image/png'); } catch (e) { return 'err:' + e.message; } },
+  /* 다발 크기·솎기(검수용): sx 배율, dropP 비율 */
+  size: function (sx, sy, dropP) {
+    var n = 0, m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+    for (var k in V3910.grass) {
+      var inst = V3910.grass[k]; if (!inst || !inst.count) continue;
+      for (var i = 0; i < inst.count; i++) {
+        inst.getMatrixAt(i, m); m.decompose(p, q, sc);
+        var h = Math.abs(Math.sin(i * 12.9898 + 78.233) * 43758.5453); h = h - Math.floor(h);
+        if (dropP && h < dropP) sc.set(0.0001, 0.0001, 0.0001);
+        else { sc.x = Math.abs(sc.x) * sx; sc.z = Math.abs(sc.z) * sx; sc.y = Math.abs(sc.y) * sy; }
+        m.compose(p, q, sc); inst.setMatrixAt(i, m); n++;
+      }
+      inst.instanceMatrix.needsUpdate = true;
+    }
+    return n;
   }
 };
 
