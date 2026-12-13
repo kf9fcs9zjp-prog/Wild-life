@@ -3290,7 +3290,7 @@ body.targeting .toasts{top:calc(env(safe-area-inset-top) + 172px) !important}
       </div>
       <div class="startSaveLine" id="startSaveLine"><span>저장 없음 · 새로 시작해요</span></div>
     </div>
-    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.21 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
+    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.22 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
   </div>
 
   <div class="slotPanel" id="slotPanel">
@@ -45699,7 +45699,7 @@ try {
 (function () {
   var f = $id('startFoot');
   if (!f) return;
-  f.innerHTML = 'WILD LIFE · v3.9.21 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
+  f.innerHTML = 'WILD LIFE · v3.9.22 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
 })();
 
 /* ── 8) 검수 API ─────────────────────────────────────────────── */
@@ -51630,6 +51630,582 @@ window.__game.v3921 = {
       scale: sp ? [+sp.scale.x.toFixed(2), +sp.scale.y.toFixed(2)] : null
     };
   }
+};
+
+/* ============================================================================
+   🖌 WILD LIFE v3.9.22 — 젤다 야숨(BotW) 수채화 붓터치 바닥
+   ----------------------------------------------------------------------------
+   서은 씨 주문: "바닥 그래픽 닌텐도 젤다의 전설처럼 해줘"
+   · 지금 바닥은 실사 텍스처를 88번 타일해 '흐릿하게 뭉개진 노이즈'로만 읽힌다.
+     → 멀리서도 큰 물감 번짐이 보이도록 **섬 전체(380m)에 1장**짜리 수채화 워시
+       (R 큰 얼룩 · G 중간 얼룩 · B 번짐 테두리 · A 잔 얼룩)를 굽고,
+       **40m 타일** 붓결(R 긴 붓자국 · G 짧은 붓자국 · B 그라뉼레이션)과
+       **22m 타일** 야생화·클로버·잔돌(R·G·B)을 겹친다. fetch 3회.
+   · 큰 얼룩은 smoothstep 으로 판을 만들어 '노이즈'가 아니라 '색이 다른 구역'으로
+     보이게 한다 — 볕 든 따뜻한 연두 ↔ 그늘진 청록·올리브.
+   · 햇빛 받는 면(법선·태양 방향)의 색온도를 따로 올린다(uSunDirV, 매 프레임 갱신).
+   · 흙길은 더 번지고 마른 붓처럼 끊기게, 색은 따뜻한 황토·베이지로.
+   · 시설 아래 둥근 흙 패드는 알파를 노이즈로 깎고 외곽을 불규칙하게 만들어
+     '스티커'처럼 뚝 끊기지 않게 한다(패드마다 모양이 다르다).
+   · 팔레트(V3912PAL 세이지·베이지)는 그대로 — 고채도 원색 금지.
+   · 새 코드는 게임 IIFE 안쪽(V394JS 마커 앞)에 있다.
+   ============================================================================ */
+var V3922 = {
+  ver: '3.9.22', on: false, compiled: false, err: [], tex: {},
+  uni: null, hook: null, base: null, pads: 0, bakeMs: 0
+};
+
+/* ── 0) 주기(periodic) 값 노이즈 — 텍스처가 이음매 없이 타일된다 ──────── */
+function v3922Hash(ix, iy, p) {
+  ix = ((ix % p) + p) % p; iy = ((iy % p) + p) % p;
+  var n = Math.sin(ix * 33.71 + iy * 79.19 + p * 17.53) * 43758.5453;
+  return n - Math.floor(n);
+}
+function v3922Vn(x, y, p) {
+  var xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  var u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  var a = v3922Hash(xi, yi, p), b = v3922Hash(xi + 1, yi, p);
+  var c = v3922Hash(xi, yi + 1, p), d = v3922Hash(xi + 1, yi + 1, p);
+  return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+}
+function v3922Tile(u, v, cells, oct) {
+  var sum = 0, amp = 0.5, norm = 0, c = cells;
+  for (var o = 0; o < oct; o++) {
+    sum += v3922Vn(u * c, v * c, c) * amp;
+    norm += amp; amp *= 0.5; c *= 2;
+  }
+  return sum / norm;
+}
+
+/* ── 1) 수채화 워시 (256² · 섬 전체 1장) ───────────────────────────────
+   R: 30~45m 큰 물감 얼룩 / G: 10~14m 중간 얼룩 / A: 4~5m 잔 얼룩
+   B: R+G 경계의 기울기(물감이 고인 테두리)                                       */
+function v3922WashTex() {
+  var S = 256, cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  var ctx = cv.getContext('2d');
+  var img = ctx.createImageData(S, S), d = img.data;
+  var A = new Float32Array(S * S), B = new Float32Array(S * S), C = new Float32Array(S * S);
+  var x, y, i, u, v;
+  for (y = 0; y < S; y++) {
+    v = (y + 0.5) / S;
+    for (x = 0; x < S; x++) {
+      u = (x + 0.5) / S; i = y * S + x;
+      A[i] = v3922Tile(u, v, 3, 3);                      /* 큰 얼룩 */
+      B[i] = v3922Tile(u + 0.317, v + 0.171, 9, 3);      /* 중간 얼룩 */
+      C[i] = v3922Tile(u + 0.713, v + 0.429, 25, 2);     /* 잔 얼룩 */
+    }
+  }
+  var E = new Float32Array(S * S), emax = 0.0001;
+  for (y = 0; y < S; y++) {
+    for (x = 0; x < S; x++) {
+      var xm = (x - 1 + S) % S, xp = (x + 1) % S, ym = (y - 1 + S) % S, yp = (y + 1) % S;
+      var rp = A[y * S + xp] * 0.68 + B[y * S + xp] * 0.32;
+      var rm = A[y * S + xm] * 0.68 + B[y * S + xm] * 0.32;
+      var dp = A[yp * S + x] * 0.68 + B[yp * S + x] * 0.32;
+      var dm = A[ym * S + x] * 0.68 + B[ym * S + x] * 0.32;
+      var gx = rp - rm, gy = dp - dm;
+      var e = Math.sqrt(gx * gx + gy * gy);
+      E[y * S + x] = e;
+      if (e > emax) emax = e;
+    }
+  }
+  var inv = 1 / emax;
+  for (y = 0; y < S; y++) {
+    for (x = 0; x < S; x++) {
+      i = y * S + x; var i4 = i * 4;
+      var ev = Math.min(1, E[i] * inv * 1.5);
+      d[i4] = (A[i] * 255) | 0;
+      d[i4 + 1] = (B[i] * 255) | 0;
+      d[i4 + 2] = (ev * 255) | 0;
+      d[i4 + 3] = (C[i] * 255) | 0;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  var tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  return tex;
+}
+
+/* ── 2) 붓결 필드 — 캔버스 알파(premultiply) 함정을 피해 픽셀에 직접 찍는다 ── */
+function v3922Stamp(f, S, x, y, r, a) {
+  var x0 = Math.floor(x - r), x1 = Math.ceil(x + r), y0 = Math.floor(y - r), y1 = Math.ceil(y + r);
+  var r2 = r * r;
+  for (var py = y0; py <= y1; py++) {
+    var iy = ((py % S) + S) % S, row = iy * S;
+    var dy = py + 0.5 - y, dy2 = dy * dy;
+    for (var px = x0; px <= x1; px++) {
+      var dx = px + 0.5 - x, d2 = dx * dx + dy2;
+      if (d2 > r2) continue;
+      var k = 1 - d2 / r2; k = k * k;
+      var ix = ((px % S) + S) % S;
+      var val = f[row + ix] + a * k;
+      f[row + ix] = val > 1 ? 1 : val;
+    }
+  }
+}
+function v3922StrokeField(S, seed0, count, wMin, wMax, lMin, lMax, strength, flowFreq, flowAmp, base) {
+  var f = new Float32Array(S * S);
+  var seed = seed0;
+  function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+  for (var i = 0; i < count; i++) {
+    var x0 = rnd() * S, y0 = rnd() * S;
+    var ang = base + flowAmp * Math.sin((x0 / S) * 6.2832 * flowFreq + (y0 / S) * 3.1)
+      + flowAmp * 0.55 * Math.cos((y0 / S) * 6.2832 * flowFreq * 0.63 - 0.7);
+    var len = lMin + rnd() * (lMax - lMin);
+    var wid = wMin + rnd() * (wMax - wMin);
+    var bend = (rnd() - 0.5) * len * 0.5;
+    var steps = Math.max(3, Math.round(len / Math.max(1.2, wid * 0.55)));
+    var st = strength * (0.55 + rnd() * 0.75);
+    for (var s = 0; s < steps; s++) {
+      var t = steps > 1 ? s / (steps - 1) : 0.5;
+      var ca = Math.cos(ang), sa = Math.sin(ang);
+      var px = x0 + ca * (t - 0.5) * len - sa * Math.sin(t * Math.PI) * bend;
+      var py = y0 + sa * (t - 0.5) * len + ca * Math.sin(t * Math.PI) * bend;
+      var taper = Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, t))), 0.30);
+      v3922Stamp(f, S, px, py, wid * 0.5 * (0.55 + 0.45 * taper), st * taper);
+    }
+  }
+  /* 평균을 0.5 로 맞춘다 — 셰이더에서 (값 - 0.5) 로 ± 진폭을 쓴다 */
+  var sum = 0;
+  for (var k = 0; k < f.length; k++) sum += f[k];
+  var mean = sum / f.length;
+  var scale = mean > 0.0001 ? 0.5 / mean : 1;
+  for (var k2 = 0; k2 < f.length; k2++) {
+    var vv = f[k2] * scale;
+    f[k2] = vv > 1 ? 1 : vv;
+  }
+  return f;
+}
+function v3922BrushTex() {
+  var S = 512;
+  var R = v3922StrokeField(S, 20261213, 2600, 2.4, 7.0, 18, 58, 0.10, 1.7, 0.55, 0.5);
+  var G = v3922StrokeField(S, 7777123, 4200, 1.4, 4.0, 7, 24, 0.10, 3.4, 0.85, 1.7);
+  var Bc = new Float32Array(S * S);
+  for (var y2 = 0; y2 < S; y2++) {
+    var vv = (y2 + 0.5) / S;
+    for (var x2 = 0; x2 < S; x2++) {
+      Bc[y2 * S + x2] = v3922Tile((x2 + 0.5) / S, vv, 84, 2);
+    }
+  }
+  var cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  var c = cv.getContext('2d');
+  var out = c.createImageData(S, S), od = out.data;
+  for (var i = 0; i < S * S; i++) {
+    var i4 = i * 4;
+    od[i4] = (R[i] * 255) | 0;
+    od[i4 + 1] = (G[i] * 255) | 0;
+    od[i4 + 2] = (Bc[i] * 255) | 0;
+    od[i4 + 3] = 255;
+  }
+  c.putImageData(out, 0, 0);
+  var tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/* ── 3) 야생화·클로버·잔돌 (256² · 22m 타일 · 픽셀 직접) ──────────────── */
+function v3922SpeckTex() {
+  var S = 512;
+  var R = new Float32Array(S * S), G = new Float32Array(S * S), B = new Float32Array(S * S);
+  var seed = 424242;
+  function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+  /* 꽃 — 흰·크림 작은 점 (22m 타일 안에 0.11~0.19m) */
+  for (var i = 0; i < 420; i++) {
+    var x = rnd() * S, y = rnd() * S, r = 1.3 + rnd() * 0.9, a = 0.55 + rnd() * 0.45;
+    v3922Stamp(R, S, x, y, r, a);
+  }
+  /* 클로버·잔풀 — 옅고 조금 큰 덩이 */
+  for (var j = 0; j < 620; j++) {
+    var x2 = rnd() * S, y2 = rnd() * S, r2 = 1.6 + rnd() * 1.2, a2 = 0.24 + rnd() * 0.30;
+    v3922Stamp(G, S, x2, y2, r2, a2);
+  }
+  /* 잔자갈 — 작고 또렷한 회색 점 */
+  for (var k = 0; k < 300; k++) {
+    var x3 = rnd() * S, y3 = rnd() * S, r3 = 1.0 + rnd() * 0.8, a3 = 0.45 + rnd() * 0.4;
+    v3922Stamp(B, S, x3, y3, r3, a3);
+  }
+  var cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  var c = cv.getContext('2d');
+  var out = c.createImageData(S, S), od = out.data;
+  for (var m = 0; m < S * S; m++) {
+    var i4 = m * 4;
+    od[i4] = (R[m] * 255) | 0;
+    od[i4 + 1] = (G[m] * 255) | 0;
+    od[i4 + 2] = (B[m] * 255) | 0;
+    od[i4 + 3] = 255;
+  }
+  c.putImageData(out, 0, 0);
+  var tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/* ── 4) 바닥 셰이더 확장 ─────────────────────────────────────────────
+   v3.9.12~18 셰이더를 그대로 호출한 뒤(그림자·흙길·큰 얼룩 유지) 물감을 얹는다.
+   앵커(마지막 uDbg 줄)가 없으면 조용히 포기하고 기존 바닥을 그대로 둔다. */
+var V3922_ANCHOR = 'if (uDbg > 0.5) diffuseColor.rgb = vec3(_gw, _pv, _mk.r * 0.5);';
+
+function v3922ShaderBody(hasNormal) {
+  var L = [];
+  L.push('/* ── 🖌 v3.9.22 젤다 야숨 수채화 붓터치 바닥 ── */');
+  L.push('vec2 _wuv2 = vWP.xz * 0.0026316 + 0.5;');
+  L.push('vec4 _wsh = texture2D(uWash, _wuv2);');
+  L.push('vec4 _brs = texture2D(uBrush, vWP.xz * 0.025);');
+  L.push('vec4 _brs2 = texture2D(uBrush, vWP.xz * 0.0925 + vec2(0.31, 0.17));');
+  L.push('vec4 _spk = texture2D(uSpeck, vWP.xz * 0.0454545);');
+  L.push('float _ns = clamp(1.0 - wmx.z * 1.15, 0.0, 1.0);');
+  L.push('float _amt = uWcAmt * _ns;');
+  L.push('float _gm = mix(0.55, 1.0, _gw) * _ns;');
+  /* ① 큰 얼룩을 '판'으로 — 색이 다른 구역이 눈에 보이게 */
+  L.push('float _zone = smoothstep(0.30, 0.70, _wsh.r);');
+  L.push('float _zone2 = smoothstep(0.34, 0.72, _wsh.g);');
+  L.push('float _wA = _wsh.r - 0.5;');
+  L.push('float _wB = _wsh.g - 0.5;');
+  L.push('float _strk = (_brs.r + _brs.g) * 0.5 - 0.5;');
+  L.push('float _strk2 = (_brs2.r + _brs2.g) * 0.5 - 0.5;');
+  L.push('float _gran = (_brs.b + _brs2.b) * 0.5 - 0.5;');
+  /* 큰 구역 색온도 — 볕 든 연두 ↔ 그늘 청록올리브 */
+  L.push('vec3 _toneA = diffuseColor.rgb * vec3(0.872, 0.988, 0.968);');
+  L.push('vec3 _toneB = diffuseColor.rgb * vec3(1.130, 1.048, 0.868);');
+  L.push('vec3 _tone = mix(_toneA, _toneB, _zone);');
+  L.push('diffuseColor.rgb = mix(diffuseColor.rgb, _tone, 0.82 * _gm * _amt);');
+  /* ② 중간 얼룩 — 밝기와 색온도를 한 단계 더 */
+  L.push('diffuseColor.rgb *= 1.0 + (_wB * 0.105 + (_zone2 - 0.5) * 0.060) * _amt;');
+  L.push('diffuseColor.rgb *= mix(vec3(1.0), vec3(1.048, 1.018, 0.952), _zone2 * _gm * _amt);');
+  /* ③ 물감이 고인 테두리 */
+  L.push('diffuseColor.rgb *= 1.0 - _wsh.b * 0.10 * _gm * _amt;');
+  /* ④ 붓이 지나간 자리 — 마른 붓의 밝은 결과 젖은 붓의 어두운 결 */
+  L.push('diffuseColor.rgb *= 1.0 + (_strk * 0.075 + _strk2 * 0.048) * _gm * _amt;');
+  L.push('diffuseColor.rgb *= 1.0 + _gran * 0.030 * _amt;');
+  L.push('float _dry = clamp(_strk, 0.0, 1.0) * _gm;');
+  L.push('diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.055, 1.026, 0.952), _dry * 0.55 * _amt);');
+  /* ⑤ 볕 받는 면의 색온도 */
+  if (hasNormal) {
+    L.push('float _sunW = smoothstep(-0.12, 0.60, dot(normalize(vNormal), uSunDirV)) * _gm;');
+    L.push('diffuseColor.rgb *= mix(vec3(0.968, 0.994, 1.008), vec3(1.048, 1.020, 0.966), _sunW * _amt);');
+  }
+  /* ⑥ 흙길·모래에도 같은 물감이 스며들게 (잔디보다 약하게) */
+  L.push('float _sandW = clamp(wmx.y, 0.0, 1.0) * _ns;');
+  L.push('diffuseColor.rgb *= 1.0 + ((_strk * 0.072 + _strk2 * 0.045 + _wB * 0.045 + _gran * 0.024) * _sandW * _amt);');
+  L.push('diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.030, 0.998, 0.944), _sandW * 0.50 * _amt);');
+  L.push('diffuseColor.rgb *= 1.0 + (_wA) * 0.055 * _sandW * _amt;');
+  /* 흙길은 한 겹 더 따뜻하게 — 황토·베이지 */
+  L.push('diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.034, 0.986, 0.918), _pv * 0.75 * _amt);');
+  L.push('diffuseColor.rgb *= 1.0 + (_strk2 * 0.10 + _gran * 0.05) * _pv * _amt;');
+  /* ⑦ 풀 사이 작은 야생화·클로버·잔돌 — 아주 성기고 옅게 */
+  L.push('float _fl = smoothstep(0.20, 0.62, _spk.r) * _gm * uSpeckAmt;');
+  L.push('float _cl = smoothstep(0.14, 0.55, _spk.g) * _gm * uSpeckAmt;');
+  L.push('float _pb = smoothstep(0.24, 0.66, _spk.b) * _gm * uSpeckAmt;');
+  L.push('diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, vec3(0.972, 0.955, 0.822), 0.62), _fl * 0.42);');
+  L.push('diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, vec3(0.760, 0.845, 0.640), 0.45), _cl * 0.20);');
+  L.push('diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, vec3(0.905, 0.895, 0.850), 0.55), _pb * 0.26);');
+  return L.join('\n');
+}
+
+function v3922Install() {
+  if (V3922.on) return true;
+  if (typeof terrain === 'undefined' || !terrain || !terrain.material) return false;
+  if (typeof V3910 === 'undefined' || !V3910.groundOn) return false;
+  var mat = terrain.material;
+  var base = V3910.groundHook || mat.onBeforeCompile;
+  if (!base) return false;
+  var t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  try {
+    if (!V3922.tex.wash) V3922.tex.wash = v3922WashTex();
+    if (!V3922.tex.brush) V3922.tex.brush = v3922BrushTex();
+    if (!V3922.tex.speck) V3922.tex.speck = v3922SpeckTex();
+  } catch (e) { V3922.err.push('tex:' + e.message); return false; }
+  V3922.bakeMs = Math.round(((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0));
+
+  var hasNormal = !mat.flatShading;
+  var body = v3922ShaderBody(hasNormal);
+  var uni = {
+    uWash: { value: V3922.tex.wash },
+    uBrush: { value: V3922.tex.brush },
+    uSpeck: { value: V3922.tex.speck },
+    uSunDirV: { value: new THREE.Vector3(0.5, 0.7, 0.4).normalize() },
+    uWcAmt: { value: 1.0 },
+    uSpeckAmt: { value: 1.0 }
+  };
+  V3922.uni = uni;
+
+  var hook = function (shader) {
+    base(shader);
+    try {
+      shader.uniforms.uWash = uni.uWash;
+      shader.uniforms.uBrush = uni.uBrush;
+      shader.uniforms.uSpeck = uni.uSpeck;
+      shader.uniforms.uSunDirV = uni.uSunDirV;
+      shader.uniforms.uWcAmt = uni.uWcAmt;
+      shader.uniforms.uSpeckAmt = uni.uSpeckAmt;
+      var fs = shader.fragmentShader;
+      if (fs.indexOf(V3922_ANCHOR) < 0) { V3922.err.push('anchor:missing'); return; }
+      fs = 'uniform sampler2D uWash;\nuniform sampler2D uBrush;\nuniform sampler2D uSpeck;\n' +
+        'uniform vec3 uSunDirV;\nuniform float uWcAmt;\nuniform float uSpeckAmt;\n' + fs;
+      fs = fs.replace(V3922_ANCHOR, body + '\n' + V3922_ANCHOR);
+      shader.fragmentShader = fs;
+      V3922.compiled = true;
+    } catch (e) { V3922.err.push('hook:' + e.message); }
+  };
+  mat.onBeforeCompile = hook;
+  V3910.groundHook = hook;      /* 0.5초 틱이 되돌리지 않게 */
+  mat.needsUpdate = true;
+  V3922.base = base;
+  V3922.hook = hook;
+  V3922.on = true;
+  return true;
+}
+
+/* ── 5) 광원 방향(카메라 공간) 갱신 — 볕 받는 면의 색온도용 ─────────── */
+var _v3922HUD = updateHUD;
+updateHUD = function (dt) {
+  _v3922HUD(dt);
+  try {
+    if (V3922.on && V3922.uni && typeof SUN_OFF !== 'undefined' && typeof camera !== 'undefined') {
+      V3922.uni.uSunDirV.value.copy(SUN_OFF).normalize().transformDirection(camera.matrixWorldInverse);
+    }
+  } catch (e) { if (V3922.err.length < 8) V3922.err.push('sun:' + e.message); }
+};
+
+/* ── 6) 시설 아래 둥근 흙 패드 — 스티커 → 물감이 번진 공터 ──────────── */
+function v3922PadTex() {
+  var S = 256, cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  var c = cv.getContext('2d');
+  var cx = S * 0.5, cy = S * 0.5, R = S * 0.462;
+  var img = c.createImageData(S, S), d = img.data;
+  var x, y, i;
+  for (y = 0; y < S; y++) {
+    for (x = 0; x < S; x++) {
+      i = (y * S + x) * 4;
+      var px = (x + 0.5 - cx) / R, py = (y + 0.5 - cy) / R;
+      var r = Math.sqrt(px * px + py * py);
+      var ang = Math.atan2(py, px);
+      /* 외곽을 각도에 따라 불규칙하게 — 붓으로 대충 두른 자리 */
+      var lobe = 1.0 + 0.115 * Math.sin(ang * 3.0 + 0.6) + 0.075 * Math.sin(ang * 5.3 - 1.2)
+        + 0.050 * Math.sin(ang * 9.1 + 2.4) + 0.032 * Math.sin(ang * 15.7 + 0.3);
+      var rr = r / lobe;
+      /* 중심은 짙게 덮고, 바깥 34%만 부드럽게 — 흙이 드러난 공터 */
+      var t = 1.0 - smooth01((rr - 0.62) / 0.34);
+      var nz = v3922Tile((x + 0.5) / S, (y + 0.5) / S, 7, 3);
+      var nz2 = v3922Tile((x + 0.5) / S + 0.41, (y + 0.5) / S + 0.77, 26, 2);
+      var rim = smooth01((rr - 0.60) / 0.40);
+      var al = t * (1.0 - rim * 0.50 * (1.0 - nz)) * (0.95 + 0.07 * nz2);
+      if (al > 0.97) al = 0.97; if (al < 0) al = 0;
+      var m = nz * 0.55 + nz2 * 0.45;
+      var cr = 0.302 + m * 0.108, cg = 0.216 + m * 0.086, cb = 0.134 + m * 0.064;
+      var s1 = v3922Tile((x + 0.5) / S + 0.13, (y + 0.5) / S + 0.29, 62, 2);
+      if (s1 > 0.62) { var k = (s1 - 0.62) * 2.1; cr += 0.16 * k; cg += 0.15 * k; cb += 0.12 * k; }
+      var s2 = v3922Tile((x + 0.5) / S + 0.67, (y + 0.5) / S + 0.11, 21, 2);
+      if (s2 < 0.42) { var k2 = (0.42 - s2) * 0.9; cr -= 0.09 * k2; cg -= 0.08 * k2; cb -= 0.06 * k2; }
+      d[i] = Math.min(255, cr * 255) | 0;
+      d[i + 1] = Math.min(255, cg * 255) | 0;
+      d[i + 2] = Math.min(255, cb * 255) | 0;
+      d[i + 3] = (al * 255) | 0;
+    }
+  }
+  c.putImageData(img, 0, 0);
+  /* 물감이 바깥으로 번진 자국 */
+  var seed = 7771;
+  function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+  for (var b = 0; b < 16; b++) {
+    var a2 = rnd() * TAU, rr2 = R * (0.70 + rnd() * 0.36);
+    var bx = cx + Math.cos(a2) * rr2, by = cy + Math.sin(a2) * rr2;
+    var br = R * (0.10 + rnd() * 0.22);
+    var g = c.createRadialGradient(bx, by, 0, bx, by, br);
+    g.addColorStop(0, 'rgba(122,96,64,' + (0.10 + rnd() * 0.12).toFixed(2) + ')');
+    g.addColorStop(1, 'rgba(122,96,64,0)');
+    c.fillStyle = g;
+    c.beginPath(); c.arc(bx, by, br, 0, TAU); c.fill();
+  }
+  /* 패드 밖으로 삐져나온 마른 풀·잔자갈 — 경계를 지형 쪽으로 풀어 놓는다 */
+  for (var q = 0; q < 260; q++) {
+    var qa = rnd() * TAU, qr = R * (0.82 + rnd() * 0.30);
+    var qx = cx + Math.cos(qa) * qr, qy = cy + Math.sin(qa) * qr;
+    var qr2 = 1.0 + rnd() * 2.6;
+    var qa2 = qa + (rnd() - 0.5) * 1.6;
+    var ql = 2 + rnd() * 7;
+    c.strokeStyle = 'rgba(' + (120 + Math.floor(rnd() * 60)) + ',' + (104 + Math.floor(rnd() * 46)) + ',' + (70 + Math.floor(rnd() * 34)) + ',' + (0.16 + rnd() * 0.26).toFixed(2) + ')';
+    c.lineWidth = 0.7 + rnd() * 1.3;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(qx, qy);
+    c.lineTo(qx + Math.cos(qa2) * ql, qy + Math.sin(qa2) * ql);
+    c.stroke();
+  }
+  var tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+var _v3922RebuildPads = function () {
+  PAD.dirty = false;
+  var pos = [], uv = [], col = [], idx = [];
+  var SEG = 30, RINGS = [0.26, 0.52, 0.72, 0.87, 1.0, 1.14];
+  var OUT = RINGS[RINGS.length - 1];
+  var n = 0;
+  for (var i = 0; i < structures.length; i++) {
+    var st = structures[i];
+    if (!STRUCT_DEF[st.type]) continue;
+    if (st.type === 'leatherRug') continue;
+    var rad = padRadiusOf(st);
+    /* 패드마다 다른 외곽 — 같은 스티커가 반복되지 않게 */
+    var hs = Math.sin(st.x * 12.9898 + st.z * 78.233) * 43758.5453;
+    var hf = hs - Math.floor(hs);
+    var spin = hf * TAU;
+    var base = pos.length / 3;
+    var y0 = meshGroundY(st.x, st.z);
+    pos.push(st.x, y0 + 0.020, st.z); uv.push(0.5, 0.5); col.push(1, 1, 1);
+    for (var r = 0; r < RINGS.length; r++) {
+      for (var s = 0; s < SEG; s++) {
+        var a = (s / SEG) * TAU;
+        var jit = 1.0 + 0.085 * Math.sin(a * 3.4 + hf * 6.283) + 0.052 * Math.sin(a * 7.1 + hf * 3.1);
+        var rr = RINGS[r] * rad * jit;
+        var wx = st.x + Math.cos(a) * rr, wz = st.z + Math.sin(a) * rr;
+        pos.push(wx, meshGroundY(wx, wz) + 0.020, wz);
+        var ur = RINGS[r] / OUT;
+        uv.push(0.5 + Math.cos(a + spin) * 0.5 * ur, 0.5 + Math.sin(a + spin) * 0.5 * ur);
+        col.push(1, 1, 1);
+      }
+    }
+    for (var s0 = 0; s0 < SEG; s0++) {
+      var a0 = base + 1 + s0, b0 = base + 1 + ((s0 + 1) % SEG);
+      idx.push(base, b0, a0);
+    }
+    for (var r2 = 0; r2 < RINGS.length - 1; r2++) {
+      var o1 = base + 1 + r2 * SEG, o2 = base + 1 + (r2 + 1) * SEG;
+      for (var s1 = 0; s1 < SEG; s1++) {
+        var a1 = o1 + s1, b1 = o1 + ((s1 + 1) % SEG);
+        var c1 = o2 + s1, d1 = o2 + ((s1 + 1) % SEG);
+        idx.push(a1, b1, c1, b1, d1, c1);
+      }
+    }
+    n++;
+  }
+  if (PAD.mesh) {
+    scene.remove(PAD.mesh);
+    PAD.mesh.geometry.dispose();
+    PAD.mesh = null;
+  }
+  V3922.pads = n;
+  if (!pos.length) return;
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  if (!V3922.tex.pad) V3922.tex.pad = v3922PadTex();
+  var mat = new THREE.MeshLambertMaterial({
+    map: V3922.tex.pad, vertexColors: true, transparent: true, opacity: 0.93,
+    depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4
+  });
+  var mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = false; mesh.castShadow = false;
+  /* ⚠️ terrain 은 transparent(0.97) 라 투명 큐에서 뒤늦게 그려진다 —
+     renderOrder 1 이면 땅이 패드 위에 97% 덮어버려 거의 안 보였다(v3.9.21까지).
+     풀카드·땅보다 나중에 그리되 깊이 시험은 그대로 둔다. */
+  mesh.renderOrder = 8;
+  scene.add(mesh);
+  PAD.mesh = mesh;
+};
+try {
+  rebuildPads = _v3922RebuildPads;
+  PAD.dirty = true;      /* 이미 깔린 패드를 새 모양으로 다시 */
+} catch (e) { V3922.err.push('pad:' + e.message); }
+
+/* ── 7) 설치 재시도 + 검수 API ─────────────────────────────────────── */
+(function v3922Wait() {
+  var ok = false;
+  try { ok = v3922Install(); } catch (e) { V3922.err.push('install:' + e.message); }
+  if (!ok) setTimeout(v3922Wait, 400);
+})();
+
+window.__game = window.__game || {};
+window.__game.v3922 = {
+  info: function () {
+    var u = V3922.uni;
+    function w(t) { return t && t.image ? t.image.width : 0; }
+    return {
+      ver: V3922.ver, on: V3922.on, compiled: !!V3922.compiled, bakeMs: V3922.bakeMs,
+      tex: { wash: w(V3922.tex.wash), brush: w(V3922.tex.brush), speck: w(V3922.tex.speck), pad: w(V3922.tex.pad) },
+      amt: u ? +u.uWcAmt.value.toFixed(2) : -1,
+      speck: u ? +u.uSpeckAmt.value.toFixed(2) : -1,
+      sunDirV: u ? [+u.uSunDirV.value.x.toFixed(2), +u.uSunDirV.value.y.toFixed(2), +u.uSunDirV.value.z.toFixed(2)] : null,
+      groundHook: !!(typeof V3910 !== 'undefined' && V3910.groundHook === V3922.hook),
+      pads: V3922.pads,
+      padVerts: PAD.mesh ? PAD.mesh.geometry.attributes.position.count : 0,
+      err: V3922.err.slice(0, 8)
+    };
+  },
+  amt: function (v) { if (V3922.uni && v !== undefined) V3922.uni.uWcAmt.value = +v; return V3922.uni ? V3922.uni.uWcAmt.value : -1; },
+  speck: function (v) { if (V3922.uni && v !== undefined) V3922.uni.uSpeckAmt.value = +v; return V3922.uni ? V3922.uni.uSpeckAmt.value : -1; },
+  padRebuild: function () { try { rebuildPads(); return V3922.pads; } catch (e) { return 'err:' + e.message; } },
+  /* 검수용 — 패드 메시 상태 / 단색으로 칠해 경계만 보기 */
+  padInfo: function () {
+    if (!PAD.mesh) return null;
+    var g = PAD.mesh.geometry, b = g.boundingSphere;
+    return {
+      visible: PAD.mesh.visible, parent: !!PAD.mesh.parent,
+      verts: g.attributes.position.count, tris: g.index ? g.index.count / 3 : 0,
+      sphere: b ? [+b.center.x.toFixed(1), +b.center.y.toFixed(2), +b.center.z.toFixed(1), +b.radius.toFixed(2)] : null,
+      mat: { type: PAD.mesh.material.type, opacity: PAD.mesh.material.opacity, hasMap: !!PAD.mesh.material.map, transparent: PAD.mesh.material.transparent },
+      order: PAD.mesh.renderOrder,
+      y0: [+PAD.mesh.geometry.attributes.position.getY(0).toFixed(3)]
+    };
+  },
+  padTint: function (r, g, b) {
+    if (!PAD.mesh) return 'none';
+    PAD.mesh.material.map = null;
+    PAD.mesh.material.color = new THREE.Color(r === undefined ? 1 : r, g === undefined ? 0 : g, b === undefined ? 0 : b);
+    PAD.mesh.material.opacity = 1.0;
+    PAD.mesh.material.needsUpdate = true;
+    return 'ok';
+  },
+  padTint2: function (hex) {
+    if (!PAD.mesh) return 'none';
+    PAD.mesh.material.map = V3922.tex.pad;
+    PAD.mesh.material.color = new THREE.Color(hex === undefined ? 0xff00ff : hex);
+    PAD.mesh.material.opacity = 1.0;
+    PAD.mesh.material.needsUpdate = true;
+    return 'ok';
+  },
+  padShow: function (on) { if (PAD.mesh) PAD.mesh.visible = !!on; return PAD.mesh ? PAD.mesh.visible : 'none'; },
+  _pad: function () { return PAD.mesh; },
+  _padtex: function () { return V3922.tex.pad; },
+  /* 패드 정점 높이 vs 지형 높이 — 깊이 시험에 막히는지 확인 */
+  padCompare: function () {
+    if (!PAD.mesh) return null;
+    var p = PAD.mesh.geometry.attributes.position;
+    var out = [];
+    for (var i = 0; i < Math.min(p.count, 9); i += 3) {
+      var x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      out.push({
+        x: +x.toFixed(2), z: +z.toFixed(2),
+        padY: +y.toFixed(3),
+        meshY: +meshGroundY(x, z).toFixed(3),
+        terrainY: +terrainH(x, z).toFixed(3)
+      });
+    }
+    return out;
+  },
+  padTex: function () { return V3922.tex.pad && V3922.tex.pad.image ? V3922.tex.pad.image.toDataURL('image/png') : ''; },
+  washTex: function () { return V3922.tex.wash && V3922.tex.wash.image ? V3922.tex.wash.image.toDataURL('image/png') : ''; },
+  brushTex: function () { return V3922.tex.brush && V3922.tex.brush.image ? V3922.tex.brush.image.toDataURL('image/png') : ''; },
+  speckTex: function () { return V3922.tex.speck && V3922.tex.speck.image ? V3922.tex.speck.image.toDataURL('image/png') : ''; }
 };
 
 /* @@/V394JS@@ */
