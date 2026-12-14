@@ -3290,7 +3290,7 @@ body.targeting .toasts{top:calc(env(safe-area-inset-top) + 172px) !important}
       </div>
       <div class="startSaveLine" id="startSaveLine"><span>저장 없음 · 새로 시작해요</span></div>
     </div>
-    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.28 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
+    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.29 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
   </div>
 
   <div class="slotPanel" id="slotPanel">
@@ -45724,7 +45724,7 @@ try {
 (function () {
   var f = $id('startFoot');
   if (!f) return;
-  f.innerHTML = 'WILD LIFE · v3.9.28 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
+  f.innerHTML = 'WILD LIFE · v3.9.29 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
 })();
 
 /* ── 8) 검수 API ─────────────────────────────────────────────── */
@@ -54789,6 +54789,533 @@ window.__game.v3928 = {
     } catch (e) { out.push('err:' + e.message); }
     return out;
   }
+};
+
+/* ============================================================================
+   🌿 v3.9.29 — 3D 풀포기 전면 제거 + 젤다 야숨(BotW) 초원·흙길 바닥
+   ----------------------------------------------------------------------------
+   사용자 지시(12-14 18:2x): "바닥이 개오바다" → "3d풀 만든거 치우고".
+   · 3D 풀포기(InstancedMesh)·3D 꽃 카드는 **완전히 제거**한다(씬에서 떼고
+     다시는 심지 않는다). 멀리서 '뿌연 잡티·곰팡이 점'으로 보이던 원인.
+   · 바닥은 지형 셰이더 한 장이 전부 책임진다:
+       (1) 햇빛 받은 밝은 연두~올리브 초원 — 넓은 얼룩 + 5m 덩이 + 붓자락
+           + 0.3~0.5m 풀잎 붓결의 4중 스케일로 '단색 플라스틱'을 없앤다.
+       (2) 흙길·캠프 흙은 원형 에어브러시 경계를 없애고 따뜻한 황토·베이지가
+           잔디와 불규칙하게 섞여 들게 한다(경계에 잔디 섬·삐죽 나온 풀).
+   · 색은 `color_fragment` **뒤**에서 최종 알베도를 직접 쓴다. 지형 정점색
+     (terrainColor)은 채도 높은 초록이라 그대로 곱해지면 다시 탁해진다.
+   · V3922/V3925 후크 체인을 그대로 베이스로 부른다(그림자·모래·눈 마스크 보존).
+   ============================================================================ */
+var V3929 = {
+  ver: '3.9.29', err: [], on: false, compiled: false, ms: 0,
+  tex: null, uni: null, hook: null, base: null, amt: 1.0,
+  /* 잔디 3톤 — 선형 알베도(12-14 캘리브레이션). y축(위)면 기준. */
+  gShade: [0.156, 0.252, 0.068],   /* 그늘·골짜기 올리브 */
+  gBase: [0.246, 0.376, 0.106],    /* 기본 초원 */
+  gHi: [0.360, 0.492, 0.156],      /* 볕 든 연두 (큰 얼룩) */
+  soil: [0.382, 0.266, 0.222],     /* 따뜻한 황토·베이지 흙 */
+  soilD: [0.248, 0.166, 0.134],    /* 젖은·그늘 흙 */
+  peb: [0.600, 0.562, 0.492],      /* 잔자갈 하이라이트 */
+  bloom: [0.560, 0.540, 0.330],    /* 들꽃(크림) */
+  removed: 0, kills: 0
+};
+
+/* ── 0) 3D 풀포기·꽃 카드 제거 ────────────────────────────────────────── */
+function v3929Kill() {
+  var n = 0, k, m;
+  try {
+    for (k in V3910.grass) {
+      m = V3910.grass[k];
+      if (!m) continue;
+      n += (m.count | 0);
+      try { m.visible = false; if (m.parent) m.parent.remove(m); } catch (e) { }
+      V3910.grass[k] = null;
+    }
+    for (k in V3910.flowers) {
+      var f = V3910.flowers[k];
+      if (!f) continue;
+      try { f.visible = false; if (f.parent) f.parent.remove(f); } catch (e) { }
+      V3910.flowers[k] = null;
+    }
+    if (typeof GRASS !== 'undefined' && GRASS) {
+      if (GRASS.card) for (var i = 0; i < GRASS.card.length; i++) { var cm = GRASS.card[i]; if (cm) { cm.visible = false; if (cm.parent) cm.parent.remove(cm); } }
+      if (GRASS.mesh) { GRASS.mesh.visible = false; if (GRASS.mesh.parent) GRASS.mesh.parent.remove(GRASS.mesh); }
+      GRASS.card = null; GRASS.mesh = null;
+    }
+    if (V3910.stats) V3910.stats.grass = 0;
+  } catch (e) { V3929.err.push('kill:' + e.message); }
+  V3929.removed = n;
+  V3929.kills++;
+  return n;
+}
+
+/* ── 1) 붓 텍스처 (512² · 30m 타일 · 이음매 없음) ─────────────────────────
+   점찍은 붓자락(v3922StrokeField)은 조감에서 '빗살 무늬'로 규칙적으로 보였다.
+   → 잉크 방울 대신 **늘인(stretched) 부드러운 노이즈**를 쓴다. 결은 붓이 지나간
+     방향으로 길게 늘어나고, 두 방향을 큰 마스크로 섞어 방향이 바뀐다.
+   R: 결 A(가로로 긴 15m×3.3m) ↔ 결 B(세로로 긴) 를 60m 마스크로 교차
+   G: 5m 풀 덩이 (군락의 밝기·색온도)
+   B: 1.5m 잔결 + 0.5m 미세결 (가까이서 잔디로 읽히는 결)
+   A: 흙길 경계 워프(12m + 3m)
+   ==================================================================== */
+function v3929Hash(i, j, px, py, s) {
+  var a = ((i % px) + px) % px, b = ((j % py) + py) % py;
+  var k = (a * 374761393 + b * 668265263 + s * 144269504) % 2147483647;
+  k = (k ^ (k >> 13)) * 1274126177 % 2147483647;
+  return ((k ^ (k >> 16)) % 100000) / 100000;
+}
+function v3929Vn(x, y, px, py, s) {
+  var xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  var u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  var a = v3929Hash(xi, yi, px, py, s), b = v3929Hash(xi + 1, yi, px, py, s);
+  var c = v3929Hash(xi, yi + 1, px, py, s), d = v3929Hash(xi + 1, yi + 1, px, py, s);
+  return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+}
+/* nx·ny = 타일 안 격자 수 → 기능 크기 = 30m / nx */
+function v3929Aniso(u, v, nx, ny, oct, s) {
+  var sum = 0, amp = 0.5, norm = 0, ax = nx, ay = ny;
+  for (var o = 0; o < oct; o++) {
+    sum += v3929Vn(u * ax, v * ay, ax, ay, s + o * 37) * amp;
+    norm += amp; amp *= 0.5; ax *= 2; ay *= 2;
+  }
+  return sum / norm;
+}
+
+/* 🐞 캔버스 알파 함정: 2D 캔버스는 알파를 곱해 저장하므로 알파가 낮은 픽셀을
+   WebGL 이 '언프리멀티플라이' 하며 RGB 를 1.0 쪽으로 부풀린다(대비가 사라진다).
+   → 알파 채널을 쓰지 않고 RGBA 4채널을 그대로 담는 DataTexture 로 굽는다. */
+function v3929DataTex(w, h, px) {
+  var t = new THREE.DataTexture(px, w, h, THREE.RGBAFormat);
+  t.needsUpdate = true;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+function v3929PaintTex() {
+  var S = 512, i, x, y;
+  var Gm = new Float32Array(S * S), Bm = new Float32Array(S * S), Am = new Float32Array(S * S), Rm = new Float32Array(S * S);
+  for (y = 0; y < S; y++) {
+    var vv = (y + 0.5) / S;
+    for (x = 0; x < S; x++) {
+      var uu = (x + 0.5) / S; i = y * S + x;
+      var A1 = v3929Aniso(uu, vv, 2, 9, 3, 11);
+      var A2 = v3929Aniso(uu, vv, 9, 2, 3, 53);
+      var mixm = v3929Aniso(uu + 0.5, vv + 0.5, 2, 2, 2, 91);
+      var r = A1 * mixm + A2 * (1 - mixm);
+      Rm[i] = r < 0 ? 0 : (r > 1 ? 1 : r);
+      var g = v3929Aniso(uu + 0.31, vv + 0.67, 6, 6, 3, 7);
+      Gm[i] = g < 0 ? 0 : (g > 1 ? 1 : g);
+      var b1 = v3929Aniso(uu + 0.77, vv + 0.13, 20, 20, 2, 23);
+      var b2 = v3929Aniso(uu + 0.19, vv + 0.41, 56, 56, 1, 61);
+      var bb = 0.5 + (b1 - 0.5) * 1.35 + (b2 - 0.5) * 0.75;
+      Bm[i] = bb < 0 ? 0 : (bb > 1 ? 1 : bb);
+      var a1 = v3929Aniso(uu + 0.43, vv + 0.71, 2.5, 2.5, 2, 41);
+      var a2b = v3929Aniso(uu + 0.83, vv + 0.29, 10, 10, 2, 71);
+      Am[i] = a1 * 0.62 + a2b * 0.38;
+    }
+  }
+  var px = new Uint8Array(S * S * 4);
+  for (i = 0; i < S * S; i++) {
+    var k4 = i * 4;
+    px[k4] = (Rm[i] * 255) | 0;
+    px[k4 + 1] = (Gm[i] * 255) | 0;
+    px[k4 + 2] = (Bm[i] * 255) | 0;
+    px[k4 + 3] = (Am[i] * 255) | 0;
+  }
+  return v3929DataTex(S, S, px);
+}
+
+/* ── 1b) 풀잎 붓 텍스처 (512² · 8m 타일) — 발밑·중거리 클로즈업용 ────────
+   젤다 야순의 초원은 '긴 붓자락이 한 방향으로 쓸린' 결이 핵심이다.
+   점 찍은 잔디는 털 카펫처럼 보이므로, 흐름장(flow field)을 따라 휘는
+   긴 풀잎을 5,000여 장 그린다: 밑동은 어둡고 끝은 밝은 그라데이션.
+   R: 잎 밝기(0.5 중립, 밑동↓ 끝↑) / G: 클로버·잔풀 덩이 / B: 들꽃 점 / A: 미세 결
+   ==================================================================== */
+function v3929BladeTex() {
+  var S = 512;
+  var cv = document.createElement('canvas'); cv.width = cv.height = S;
+  var c = cv.getContext('2d');
+  c.fillStyle = 'rgb(128,128,128)'; c.fillRect(0, 0, S, S);
+  var seed = 777331;
+  function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+
+  /* 흐름장 — 16×16 격자에 방향을 심고 이중선형으로 읽는다(타일 이음매 없음) */
+  var FG = 16, flow = new Float32Array(FG * FG);
+  for (var j = 0; j < FG; j++) {
+    for (var i = 0; i < FG; i++) {
+      var fv = v3929Aniso(i / FG, j / FG, 2, 2, 2, 909);
+      flow[j * FG + i] = (fv - 0.5) * 3.4 + 0.55;
+    }
+  }
+  function flowAt(u, v) {
+    var fx = u * FG, fy = v * FG;
+    var x0 = Math.floor(fx), y0 = Math.floor(fy);
+    var tx = fx - x0, ty = fy - y0;
+    function g(a, b) { return flow[(((b % FG) + FG) % FG) * FG + (((a % FG) + FG) % FG)]; }
+    return (g(x0, y0) * (1 - tx) + g(x0 + 1, y0) * tx) * (1 - ty) + (g(x0, y0 + 1) * (1 - tx) + g(x0 + 1, y0 + 1) * tx) * ty;
+  }
+
+  function blade(X, Y, ang, len, wid, bend, tone, rev) {
+    var steps = 8, pts = [], k;
+    for (k = 0; k <= steps; k++) {
+      var t = k / steps;
+      var x = X + Math.sin(ang) * len * t + bend * t * t * len;
+      var y = Y - Math.cos(ang) * len * t;
+      pts.push([x, y, wid * Math.pow(1 - t, 0.85)]);
+    }
+    var L = [], R = [];
+    for (k = 0; k < pts.length; k++) {
+      var p0 = pts[Math.min(pts.length - 1, k + 1)], p1 = pts[Math.max(0, k - 1)];
+      var dx = p0[0] - p1[0], dy = p0[1] - p1[1];
+      var l = Math.sqrt(dx * dx + dy * dy) || 1;
+      var nx = -dy / l, ny = dx / l;
+      L.push([pts[k][0] + nx * pts[k][2], pts[k][1] + ny * pts[k][2]]);
+      R.push([pts[k][0] - nx * pts[k][2], pts[k][1] - ny * pts[k][2]]);
+    }
+    var ex = X + Math.sin(ang) * len + bend * len, ey = Y - Math.cos(ang) * len;
+    var g = c.createLinearGradient(X, Y, ex, ey);
+    var v0 = rev ? 210 * tone : 54 * tone, v1 = rev ? 84 * tone : 238 * tone;
+    g.addColorStop(0, 'rgba(' + (v0 | 0) + ',' + (v0 | 0) + ',' + (v0 | 0) + ',0.95)');
+    g.addColorStop(0.55, 'rgba(' + (((v0 + v1) * 0.5) | 0) + ',' + (((v0 + v1) * 0.5) | 0) + ',' + (((v0 + v1) * 0.5) | 0) + ',0.95)');
+    g.addColorStop(1, 'rgba(' + (v1 | 0) + ',' + (v1 | 0) + ',' + (v1 | 0) + ',0.95)');
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(L[0][0], L[0][1]);
+    for (k = 1; k < L.length; k++) c.lineTo(L[k][0], L[k][1]);
+    for (k = R.length - 1; k >= 0; k--) c.lineTo(R[k][0], R[k][1]);
+    c.closePath();
+    c.fill();
+  }
+
+  var N = 6800;
+  for (var n = 0; n < N; n++) {
+    var x0 = rnd() * S, y0 = rnd() * S;
+    var ang = flowAt(x0 / S, y0 / S) + (rnd() - 0.5) * 0.50;
+    var len = 17 + rnd() * 54;
+    var wid = 2.0 + rnd() * 3.4;
+    var bend = (rnd() - 0.5) * len * 0.55;
+    var tone = 0.80 + rnd() * 0.34;
+    var rev = rnd() < 0.16 ? 1 : 0;
+    var rad = len + wid + Math.abs(bend) * len + 3;
+    for (var ox = -1; ox <= 1; ox++) {
+      for (var oy = -1; oy <= 1; oy++) {
+        var bx = x0 + ox * S, by = y0 + oy * S;
+        if (bx < -rad || bx > S + rad || by < -rad || by > S + rad) continue;
+        blade(bx, by, ang, len, wid, bend, tone, rev);
+      }
+    }
+  }
+
+  /* G: 클로버·잔풀 덩이, B: 들꽃 점, A: 미세 결 — 픽셀 직접 */
+  var G = new Float32Array(S * S), Bf = new Float32Array(S * S), Af = new Float32Array(S * S);
+  for (var q = 0; q < 2200; q++) {
+    var cx = rnd() * S, cy = rnd() * S, cr = 1.1 + rnd() * 1.8;
+    v3922Stamp(G, S, cx, cy, cr, 0.30 + rnd() * 0.28);
+  }
+  for (var q2 = 0; q2 < 150; q2++) {
+    v3922Stamp(Bf, S, rnd() * S, rnd() * S, 1.3 + rnd() * 1.6, 0.55 + rnd() * 0.45);
+  }
+  for (var y3 = 0; y3 < S; y3++) {
+    for (var x3 = 0; x3 < S; x3++) {
+      Af[y3 * S + x3] = v3929Aniso((x3 + 0.5) / S + 0.13, (y3 + 0.5) / S + 0.47, 64, 64, 1, 151);
+    }
+  }
+  var img = c.getImageData(0, 0, S, S), d = img.data;
+  var px = new Uint8Array(S * S * 4);
+  for (var p2 = 0; p2 < S * S; p2++) {
+    var i4 = p2 * 4;
+    px[i4] = d[i4];                     /* R: 풀잎 밝기 */
+    px[i4 + 1] = (G[p2] * 255) | 0;     /* G: 클로버·잔풀 */
+    px[i4 + 2] = (Bf[p2] * 255) | 0;    /* B: 들꽃 점 */
+    px[i4 + 3] = (Af[p2] * 255) | 0;    /* A: 미세 결 */
+  }
+  return v3929DataTex(S, S, px);
+}
+
+/* ── 2) 셰이더 본문 — color_fragment 뒤(최종 알베도) ───────────────────── */
+function v3929Body() {
+  var L = [];
+  L.push('/* ── 🌿 v3.9.29 젤다 야숨 초원 ── */');
+  L.push('vec2 _uv29 = vWP.xz * 0.0333333;');
+  L.push('vec4 _pt29 = texture2D(uPaint29, _uv29);');
+  L.push('vec4 _pt29b = texture2D(uPaint29, _uv29 * 0.29 + vec2(0.41 + uTime29 * 0.0040, 0.73 + uTime29 * 0.0026));');
+  /* 풀잎 붓 — 8m 타일을 두 방향(90°)으로 섞어 반복과 결 방향 고정을 피한다 */
+  L.push('vec4 _lfA = texture2D(uLeaf29, vWP.xz * 0.125);');
+  L.push('vec4 _lfB = texture2D(uLeaf29, vWP.zx * 0.1042 + vec2(0.37, 0.61));');
+  L.push('float _fm = smoothstep(0.26, 0.74, _zB25.a);');
+  L.push('vec4 _lf29 = mix(_lfA, _lfB, _fm);');
+  L.push('vec4 _lf29s = texture2D(uLeaf29, vWP.xz * 0.125 + vec2(-0.009, 0.006));');
+  L.push('float _gw29 = _gw25;');
+  L.push('float _edgeN = (_pt29.a - 0.5) * 0.32 + _pt29b.a * 0.18 - 0.09 + (_pt29.b - 0.5) * 0.05 + (_zA25.a - 0.5) * 0.10;');
+  L.push('float _fld29 = _pf25 + _edgeN;');
+  L.push('float _path29 = smoothstep(0.30, 0.64, _fld29) * _gw29;');
+  L.push('float _band29 = _path29 * (1.0 - _path29) * 4.0;');
+  L.push('float _teeth = smoothstep(0.44, 0.74, _pt29.g * 0.45 + _pt29.b * 0.55) * _band29;');
+  L.push('_path29 *= 1.0 - _teeth * 0.62;');
+  /* ─ 잔디 색 ─────────────────────────────────────────────────── */
+  L.push('float _zoneA = _zA25.r, _zoneB = _zB25.g;');
+  L.push('float _clump = (_pt29.g - 0.5) * 2.0;');
+  L.push('float _stk29 = (_pt29.r - 0.5) * 2.0;');
+  L.push('float _stk29b = (_pt29b.r - 0.5) * 2.0;');
+  L.push('float _grn29 = (_pt29.b - 0.5) * 2.0;');
+  L.push('float _cv29 = max(0.0, _lf29.g - 0.5) * 2.0;');
+  L.push('float _flw29 = smoothstep(0.62, 0.92, _lf29.b);');
+  /* 3단 스케일 패치 — 130m 자리 + 5m 군락 + 30m 보조 */
+  L.push('float _mz = smoothstep(0.26, 0.74, _zoneA) * 0.50;');
+  L.push('float _mc = smoothstep(0.36, 0.66, _pt29.g) * 0.86;');
+  L.push('float _mb = smoothstep(0.34, 0.80, _zoneB) * 0.40;');
+  L.push('float _mix29 = clamp(_mz + _mc + _mb + _stk29 * 0.10, 0.0, 1.0);');
+  L.push('vec3 _gr29 = mix(uShade29, uHi29, _mix29);');
+  L.push('_gr29 = mix(_gr29, uBase29, 0.30);');
+  L.push('_gr29 *= 0.958 + 0.086 * smoothstep(0.28, 0.74, _zB25.a);');
+  /* 붓이 지나간 큰 결 */
+  L.push('_gr29 *= 1.0 + _stk29 * 0.045 + _stk29b * 0.030;');
+  /* 풀잎 붓자락 — 밑동 어둡고 끝 밝은 긴 잎결이 초원을 '쓸고' 지나간다 */
+  L.push('float _bld = (_lf29.r - 0.5) * 2.0;');
+  L.push('float _bhi = smoothstep(0.12, 0.62, _bld);');
+  L.push('float _blo = smoothstep(0.10, 0.58, -_bld);');
+  L.push('_gr29 *= 1.0 + _bld * 0.34;');
+  L.push('_gr29 = mix(_gr29, _gr29 * vec3(1.095, 1.050, 0.880), _bhi * (1.0 - _path29) * 0.60);');
+  L.push('_gr29 = mix(_gr29, _gr29 * vec3(0.850, 0.945, 0.975), _blo * (1.0 - _path29) * 0.50);');
+  /* 클로버·잔풀 덩이 */
+  L.push('_gr29 = mix(_gr29, _gr29 * vec3(0.955, 0.998, 0.925), _cv29 * 0.30);');
+  /* 풀 덩이 그늘 — 잎 결을 살짝 비껴 겹쳐 '발밑 그늘'을 만든다 */
+  L.push('float _shad = smoothstep(0.055, 0.30, _lf29.r - _lf29s.r);');
+  L.push('_gr29 *= 1.0 - _shad * 0.11;');
+  L.push('_gr29 *= 1.0 + _grn29 * 0.030;');
+  /* ☁️ 구름 그늘 — 40m 스케일의 부드러운 볕/그늘 패치가 아주 느리게 흐른다 */
+  L.push('float _cloud = smoothstep(0.38, 0.64, _pt29b.a);');
+  L.push('_gr29 *= 1.0 - _cloud * 0.105;');
+  L.push('_gr29 = mix(_gr29, _gr29 * vec3(0.965, 0.995, 1.020), _cloud * 0.55);');
+  /* 볕 받는 면만 따뜻하게, 그늘면은 살짝 청록으로 */
+  L.push('float _sunW29 = smoothstep(-0.12, 0.62, dot(normalize(vNormal), uSun25));');
+  L.push('_gr29 *= mix(vec3(0.930, 0.990, 1.012), vec3(1.055, 1.030, 0.918), _sunW29 * 0.85);');
+  /* ─ 흙길·캠프 흙 ────────────────────────────────────────────── */
+  L.push('float _rim29 = smoothstep(0.12, 0.32, _fld29) * (1.0 - _path29) * _gw29;');
+  L.push('_gr29 = mix(_gr29, _gr29 * vec3(0.880, 0.940, 0.870), _rim29 * 0.55);');
+  /* 흙 — 붓 결·덩이·잔결로 불규칙하게, 흙에도 잔디 결이 배어 있게 */
+  L.push('vec3 _so29 = uSoil29 * (0.905 + 0.190 * _clump + 0.090 * _grn29 + 0.060 * _stk29);');
+  L.push('_so29 = mix(_so29, uSoilD29, clamp(_clump * 0.80 + _grn29 * 0.20, 0.0, 1.0) * 0.50);');
+  L.push('_so29 *= 1.0 + _bld * 0.10;');
+  L.push('float _peb29 = smoothstep(0.84, 0.97, _pt29.g) * smoothstep(0.50, 0.80, _pt29.b);');
+  L.push('_so29 = mix(_so29, uPeb29, _peb29 * 0.22);');
+  L.push('_so29 = mix(_so29, _gr29 * 0.88, clamp(_cv29 * 0.55 + _teeth * 0.5, 0.0, 1.0) * 0.35);');
+  L.push('_so29 *= 1.0 - _cloud * 0.075;');
+  L.push('vec3 _col29 = mix(_gr29, _so29, _path29);');
+  /* 들꽃 — 아주 성기고 옅게(흰 점박이 금지) */
+  L.push('_col29 = mix(_col29, uBloom29, _flw29 * 0.40 * _gw29 * (1.0 - _path29));');
+  L.push('diffuseColor.rgb = mix(diffuseColor.rgb, _col29, _gw29 * uAmt29);');
+  L.push('if (uDbg29 > 0.5) diffuseColor.rgb = vec3(_path29, _clump * 0.5 + 0.5, _fld29);');
+  L.push('if (uDbg29 > 1.5) diffuseColor.rgb = vec3(_bld * 0.5 + 0.5, _lf29.g, _lf29.b);');
+  L.push('if (uDbg29 > 2.5) diffuseColor.rgb = _col29 * 1.4;');
+  L.push('if (uDbg29 > 4.0) diffuseColor.rgb = vec3(fract(vWP.x * 0.05), _lf29.r, _pt29.r);');
+  return L.join('\n');
+}
+
+var V3929_ANCHOR = '#include <color_fragment>    /* v3929 바닥 */';
+
+/* ── 3) 설치 ────────────────────────────────────────────────────────── */
+function v3929Install() {
+  if (V3929.on) return true;
+  if (typeof terrain === 'undefined' || !terrain || !terrain.material) return false;
+  if (typeof V3925 === 'undefined' || !V3925.on) return false;
+  var mat = terrain.material;
+  var base = V3925.hook || mat.onBeforeCompile;
+  if (!base) return false;
+  var t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  try {
+    if (!V3929.tex) V3929.tex = v3929PaintTex();
+    if (!V3929.leaf) V3929.leaf = v3929BladeTex();
+  } catch (e) { V3929.err.push('tex:' + e.message); return false; }
+  V3929.ms = Math.round(((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0));
+
+  var uni = {
+    uPaint29: { value: V3929.tex },
+    uLeaf29: { value: V3929.leaf },
+    uBloom29: { value: new THREE.Vector3().fromArray(V3929.bloom) },
+    uShade29: { value: new THREE.Vector3().fromArray(V3929.gShade) },
+    uBase29: { value: new THREE.Vector3().fromArray(V3929.gBase) },
+    uHi29: { value: new THREE.Vector3().fromArray(V3929.gHi) },
+    uSoil29: { value: new THREE.Vector3().fromArray(V3929.soil) },
+    uSoilD29: { value: new THREE.Vector3().fromArray(V3929.soilD) },
+    uPeb29: { value: new THREE.Vector3().fromArray(V3929.peb) },
+    uAmt29: { value: V3929.amt },
+    uTime29: { value: 0 },
+    uCloud29: { value: 0.5 },
+    uDbg29: { value: 0 }
+  };
+  V3929.uni = uni;
+  var body = v3929Body();
+  var hook = function (shader) {
+    base(shader);
+    try {
+      shader.uniforms.uPaint29 = uni.uPaint29;
+      shader.uniforms.uLeaf29 = uni.uLeaf29;
+      shader.uniforms.uBloom29 = uni.uBloom29;
+      shader.uniforms.uShade29 = uni.uShade29;
+      shader.uniforms.uBase29 = uni.uBase29;
+      shader.uniforms.uHi29 = uni.uHi29;
+      shader.uniforms.uSoil29 = uni.uSoil29;
+      shader.uniforms.uSoilD29 = uni.uSoilD29;
+      shader.uniforms.uPeb29 = uni.uPeb29;
+      shader.uniforms.uAmt29 = uni.uAmt29;
+      shader.uniforms.uTime29 = uni.uTime29;
+      shader.uniforms.uCloud29 = uni.uCloud29;
+      shader.uniforms.uDbg29 = uni.uDbg29;
+      var fs = shader.fragmentShader;
+      if (fs.indexOf('#include <color_fragment>') < 0) { V3929.err.push('anchor:missing'); return; }
+      fs = 'uniform sampler2D uPaint29;\nuniform sampler2D uLeaf29;\nuniform vec3 uBloom29;\nuniform vec3 uShade29;\nuniform vec3 uBase29;\nuniform vec3 uHi29;\n' +
+        'uniform vec3 uSoil29;\nuniform vec3 uSoilD29;\nuniform vec3 uPeb29;\nuniform float uAmt29;\nuniform float uTime29;\nuniform float uCloud29;\nuniform float uDbg29;\n' + fs;
+      fs = fs.replace('#include <color_fragment>', V3929_ANCHOR);
+      fs = fs.replace(V3929_ANCHOR, '#include <color_fragment>\n' + body);
+      shader.fragmentShader = fs;
+      V3929.compiled = true;
+      V3929.lastShader = shader;
+    } catch (e) { V3929.err.push('hook:' + e.message); }
+  };
+  mat.onBeforeCompile = hook;
+  try { V3910.groundHook = hook; } catch (e) { }
+  mat.needsUpdate = true;
+  V3929.base = base;
+  V3929.hook = hook;
+  V3929.on = true;
+  return true;
+}
+
+/* ── 4) 3D 풀 재생성 차단 ──────────────────────────────────────────── */
+try {
+  v3910GrassBuild = function () { return null; };
+  v3910FlowerBuild = function () { return null; };
+  var _v3929BuildGF = buildGrassField;
+  buildGrassField = function () { v3929Kill(); return null; };
+  var _v3929BuildIsle = v3910BuildIsle;
+  v3910BuildIsle = function (isle) {
+    var r = _v3929BuildIsle(isle);
+    v3929Kill();
+    return r;
+  };
+} catch (e) { V3929.err.push('block:' + e.message); }
+
+v3929Kill();
+if (typeof v3910PollenBuild === 'function') {
+  try { var _v3929Pollen = v3910PollenBuild; v3910PollenBuild = function () { var r = _v3929Pollen(); v3929PollenOff(); return r; }; } catch (e) { }
+}
+function v3929PollenOff() {
+  try { if (V3910.pollen && V3910.pollen.pts) V3910.pollen.pts.visible = false; } catch (e) { }
+}
+
+/* ── 4b) 구름 그늘 시간 ─────────────────────────────────────────────── */
+var _v3929HUD = updateHUD;
+updateHUD = function (dt) {
+  _v3929HUD(dt);
+  try {
+    if (V3929.uni) V3929.uni.uTime29.value = (V3929.uni.uTime29.value + dt * 0.06) % 900;
+  } catch (e) { }
+};
+
+/* ── 5) 설치 재시도 + 흙 패드 톤 ────────────────────────────────────── */
+(function v3929Wait(tries) {
+  tries = tries || 0;
+  var ok = false;
+  try { ok = v3929Install(); } catch (e) { V3929.err.push('install:' + e.message); }
+  if (ok) {
+    try {
+      if (typeof PAD !== 'undefined' && PAD.mesh && PAD.mesh.material) {
+        PAD.mesh.material.opacity = 0.74;
+        PAD.mesh.material.needsUpdate = true;
+      }
+    } catch (e) { V3929.err.push('pad:' + e.message); }
+    return;
+  }
+  if (tries < 60) setTimeout(function () { v3929Wait(tries + 1); }, 400);
+})(0);
+
+/* 3D 풀은 0.5초 틱으로도 다시 살아나지 않게 한 번 더 */
+(function v3929Guard(n) {
+  v3929Kill();
+  if (n < 6) setTimeout(function () { v3929Guard(n + 1); }, 700);
+})(0);
+
+/* ── 6) 검수 API ───────────────────────────────────────────────────── */
+window.__game = window.__game || {};
+window.__game.v3929 = {
+  info: function () {
+    return {
+      ver: V3929.ver, on: V3929.on, compiled: V3929.compiled, err: V3929.err.slice(0, 6),
+      ms: V3929.ms, amt: +(V3929.amt || 0).toFixed(2),
+      pal: { shade: V3929.gShade, base: V3929.gBase, hi: V3929.gHi, soil: V3929.soil, soilD: V3929.soilD, bloom: V3929.bloom },
+      removed: V3929.removed, kills: V3929.kills,
+      tufts: (function () { var n = 0; for (var k in V3910.grass) { if (V3910.grass[k]) n += V3910.grass[k].count | 0; } return n; })()
+    };
+  },
+  set: function (o) {
+    o = o || {};
+    function up(key, arr, u) { if (arr) { V3929[key] = arr; if (V3929.uni && V3929.uni[u]) V3929.uni[u].value.fromArray(arr); } }
+    up('gShade', o.shade, 'uShade29'); up('gBase', o.base, 'uBase29'); up('gHi', o.hi, 'uHi29');
+    up('soil', o.soil, 'uSoil29'); up('soilD', o.soilD, 'uSoilD29'); up('peb', o.peb, 'uPeb29');
+    up('bloom', o.bloom, 'uBloom29');
+    if (o.amt !== undefined) { V3929.amt = o.amt; if (V3929.uni) V3929.uni.uAmt29.value = o.amt; }
+    return this.info();
+  },
+  dbg: function (v) { if (V3929.uni) V3929.uni.uDbg29.value = +v; return +v; },
+  mip: function (on) {
+    var t = [V3929.tex, V3929.leaf];
+    for (var i = 0; i < 2; i++) {
+      if (!t[i]) continue;
+      t[i].minFilter = on ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
+      t[i].generateMipmaps = !!on;
+      t[i].needsUpdate = true;
+    }
+    return { mip: !!on, aniso: (typeof renderer !== 'undefined' ? renderer.capabilities.getMaxAnisotropy() : null) };
+  },
+  raw: function () {
+    var out = {};
+    try {
+      var d = V3929.leaf.image.data, n = d.length / 4, sum = 0, sum2 = 0, mx = 0, mn = 255;
+      for (var i = 0; i < d.length; i += 4) { var v = d[i]; sum += v; sum2 += v * v; if (v > mx) mx = v; if (v < mn) mn = v; }
+      var mean = sum / n;
+      out.leaf = { n: n, mean: +mean.toFixed(1), sd: +Math.sqrt(sum2 / n - mean * mean).toFixed(1), min: mn, max: mx, w: V3929.leaf.image.width };
+      var p = V3929.tex.image.data, n2 = p.length / 4, s1 = 0, s2 = 0;
+      for (var j = 0; j < p.length; j += 4) { s1 += p[j]; s2 += p[j] * p[j]; }
+      out.paint = { mean: +(s1 / n2).toFixed(1), sd: +Math.sqrt(s2 / n2 - (s1 / n2) * (s1 / n2)).toFixed(1), w: V3929.tex.image.width };
+      out.uni = { leaf: !!V3929.uni.uLeaf29.value, paint: !!V3929.uni.uPaint29.value };
+    } catch (e) { out.err = e.message; }
+    return out;
+  },
+  src: function (a, b) {
+    try {
+      var fs = V3929.lastShader.fragmentShader;
+      var i = fs.indexOf('v3.9.29 젤다');
+      return fs.slice(i + (a || 0), i + (b || 4000));
+    } catch (e) { return 'err:' + e.message; }
+  },
+  tex: function (kind, ch) {
+    try {
+      var t = (kind === 'leaf') ? V3929.leaf : V3929.tex;
+      var cv = t && t.image; if (!cv) return 'none';
+      var o = document.createElement('canvas'); o.width = cv.width; o.height = cv.height;
+      var g = o.getContext('2d'); g.drawImage(cv, 0, 0);
+      if (ch !== undefined) {
+        var im = g.getImageData(0, 0, o.width, o.height), d = im.data;
+        for (var i = 0; i < d.length; i += 4) { var v = d[i + (ch | 0)]; d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255; }
+        g.putImageData(im, 0, 0);
+      }
+      return o.toDataURL('image/png');
+    } catch (e) { return 'err:' + e.message; }
+  },
+  kill: function () { return v3929Kill(); },
+  pollen: function (on) { v3929PollenOff(); return { off: !on }; },
+  pads: function (op) {
+    if (typeof PAD !== 'undefined' && PAD.mesh && PAD.mesh.material) {
+      PAD.mesh.material.opacity = +op; PAD.mesh.material.needsUpdate = true;
+      return PAD.mesh.material.opacity;
+    }
+    return 'none';
+  },
+  padshow: function (on) { if (typeof PAD !== 'undefined' && PAD.mesh) PAD.mesh.visible = !!on; return true; }
 };
 
 /* @@/V394JS@@ */
