@@ -54242,6 +54242,26 @@ var V3927 = {
   placed: 0, slope: { on: true, maxDeg: 10, deadDeg: 3.5, p: 0, r: 0, pitch: 0, roll: 0, ground: 0 }
 };
 
+/* 나무 상자(v3.9.26)도 같은 이유로 양면 재질로 — 열었을 때 안쪽이 뚫려 보이던 것
+   (v3926 상자 GLB 는 비동기 로드라, 로드 직후 도는 v3926ChestAll 을 감싸서 적용) */
+function v3927DS26() {
+  if (!V3926.chest) return false;
+  V3926.chest.traverse(function (o) {
+    if (!o.isMesh) return;
+    var list = Array.isArray(o.material) ? o.material : [o.material];
+    for (var i = 0; i < list.length; i++) { if (list[i] && list[i].side !== THREE.DoubleSide) { list[i].side = THREE.DoubleSide; list[i].needsUpdate = true; } }
+  });
+  return true;
+}
+try {
+  var _v3927ChestAll = v3926ChestAll;
+  v3926ChestAll = function () {
+    var r = _v3927ChestAll();
+    try { v3927DS26(); } catch (e) { V3927.err.push('ds:' + e.message); }
+    return r;
+  };
+} catch (e) { V3927.err.push('dsw:' + e.message); }
+
 /* ── ① 상자 GLB ────────────────────────────────────────────────────────── */
 function v3927Prep(root) {
   root.traverse(function (o) {
@@ -54254,6 +54274,7 @@ function v3927Prep(root) {
       if (!m.userData._v3927) { var c = m.clone(); c.userData._v3927 = 1; if (Array.isArray(o.material)) o.material[i] = c; else o.material = c; m = c; }
       if (m.metalness !== undefined) m.metalness = 0;
       if (m.roughness !== undefined) m.roughness = 0.88;
+      m.side = THREE.DoubleSide;    /* 뚜껑을 열면 안쪽 면이 보인다 — 없으면 '뚫린 상자'로 보인다 */
       if (m.map) { if (THREE.LinearEncoding !== undefined) m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; m.map.needsUpdate = true; }
       m.needsUpdate = true;
     }
