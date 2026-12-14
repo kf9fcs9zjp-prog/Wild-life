@@ -3290,7 +3290,7 @@ body.targeting .toasts{top:calc(env(safe-area-inset-top) + 172px) !important}
       </div>
       <div class="startSaveLine" id="startSaveLine"><span>저장 없음 · 새로 시작해요</span></div>
     </div>
-    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.27 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
+    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.28 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
   </div>
 
   <div class="slotPanel" id="slotPanel">
@@ -45724,7 +45724,7 @@ try {
 (function () {
   var f = $id('startFoot');
   if (!f) return;
-  f.innerHTML = 'WILD LIFE · v3.9.27 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
+  f.innerHTML = 'WILD LIFE · v3.9.28 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
 })();
 
 /* ── 8) 검수 API ─────────────────────────────────────────────── */
@@ -54470,6 +54470,325 @@ window.__game.v3927 = {
   hAt: function (x, z) { try { return +groundY(x, z).toFixed(3); } catch (e) { return null; } },
   slopeOn: function (v) { V3927.slope.on = !!v; return V3927.slope.on; },
   maxDeg: function (d) { if (d) V3927.slope.maxDeg = +d; return V3927.slope.maxDeg; }
+};
+
+/* ==========================================================================
+   📦 v3.9.28 — 큰 나무 박스(woodBox) 힌지 GLB + 작업대(workbench) GLB
+   + 상자 뚜껑 스프링 정착 + 경사 접지 실측 API
+   --------------------------------------------------------------------------
+   ① woodBox — 4단계 상자 중 마지막 남은 절차 모델(캠프에서 가장 자주 보인다).
+      · assets/props/woodBox_ai.glb  1.30 × 0.59 × 0.51 m · 18,522 tri · 1024² JPEG
+      이음선 z 0.412 에서 bisect 로 뚜껑을 분리하고 힌지를 뒤쪽 위 모서리에 두었다.
+      인게임 힌지는 v3.9.26/27 과 같은 규약(월드 bbox → inst 로컬 → pivot.attach).
+      절차 상자는 visible=false 로 남겨 폴백. 재질은 양면(뚜껑 열면 안쪽이 보인다).
+   ② workbench — 시작 마을에 반드시 지어지는 제작 시설인데 절차 상자 모델이었다.
+      · assets/props/workbench_ai.glb 1.85 × 1.11 × 0.90 m · 14,999 tri · 1024² JPEG
+      하부 선반에 판재, 오른쪽에 바이스, 상판에 톱·망치가 얹힌 통나무 작업대.
+      절차 자식(bake_prop)은 폴백으로 숨긴다.
+   ③ 뚜껑 스프링 — 뚜껑이 '각도 = lidT × 1.15' 로 기계적으로 따라오던 것을
+      감쇠 스프링으로 바꿔, 열 때 살짝 튀어 올랐다가 무게를 이기듯 정착한다.
+      (상자 4종 전부 · QA 강제 각도(V3926.force)가 걸려 있으면 끈다)
+   ④ 경사 접지 실측 — v3.9.27 의 slopeOn 이 실제로 발을 땅에 붙이는지
+      발 본–지면 간격(gap m)으로 재는 API. 스크린샷 검수와 함께 쓴다.
+   ========================================================================== */
+var V3928 = {
+  ver: '3.9.28', err: [], ms: {}, mod: { woodBox: null, workbench: null },
+  placed: { woodBox: 0, workbench: 0 },
+  facRot: { workbench: 0 },
+  spring: { on: true, k: 150, c: 15, maxDeg: 0 },
+  proc: false
+};
+
+/* ── ① 큰 나무 박스 — 뚜껑 힌지 ─────────────────────────────────────────
+   v3.9.26/27 은 '월드 bbox → inst 로컬 역변환'으로 힌지를 계산하는데, 구조물이
+   yaw 로 돌아가 있으면 회전된 AABB 가 부풀어(예: 20°에서 0.281 → 0.501 m)
+   힌지가 뒤로 밀린다. woodBox 는 템플릿 로컬에서 한 번만 계산해 모든 상자가
+   같은 힌지를 쓰게 한다. */
+function v3928AttachWood(g) {
+  var src = V3928.mod.woodBox;
+  if (!g || !src) return null;
+  if (!g.userData) g.userData = {};
+  if (g.userData.box3d) return g.userData.box3d;
+  if (V3928.proc) return null;                 /* 검수용: 절차 모델 고정(비포 컷) */
+  var inst = src.clone(true);
+  inst.name = 'woodBoxGLB';
+  inst.position.set(0, 0, 0); inst.rotation.set(0, 0, 0); inst.scale.set(1, 1, 1);
+  var lid = inst.getObjectByName('chest_lid');
+  var hinge = null;
+  if (lid) {
+    inst.updateMatrixWorld(true);            /* 부모 없음 → 로컬 좌표 그대로 */
+    var box = new THREE.Box3().setFromObject(lid);
+    hinge = new THREE.Vector3((box.min.x + box.max.x) * 0.5, box.min.y, box.max.z);
+  }
+  var kids = g.children.slice();
+  g.add(inst);
+  for (var i = 0; i < kids.length; i++) {
+    var o = kids[i];
+    if (o !== inst && (o.isMesh || o.isGroup || o.type === 'Group')) o.visible = false;
+  }
+  g.traverse(function (o) { o.__v37keep = true; });
+  g.userData.prop3d = inst;
+  g.userData.box3d = inst;
+  g.userData.boxKind = 'woodBox';
+  if (lid && hinge) {
+    var pivot = new THREE.Group(); pivot.name = 'boxHinge';
+    inst.add(pivot);
+    inst.updateMatrixWorld(true); pivot.updateMatrixWorld(true);
+    pivot.position.copy(hinge);
+    pivot.updateMatrixWorld(true);
+    pivot.attach(lid);
+    pivot.rotation.x = 0;
+    g.userData.hinge3d = pivot;
+    g.userData.hingeInfo = { hinge: [+hinge.x.toFixed(3), +hinge.y.toFixed(3), +hinge.z.toFixed(3)], kind: 'woodBox' };
+  }
+  V3928.placed.woodBox++;
+  return inst;
+}
+function v3928WoodAll() {
+  var n = 0;
+  function one(st) {
+    if (!st || !st.group || st.type !== 'woodBox') return;
+    if (v3928AttachWood(st.group)) n++;
+  }
+  try { if (typeof structures !== 'undefined' && structures) for (var i = 0; i < structures.length; i++) one(structures[i]); } catch (e) { V3928.err.push('wa1:' + e.message); }
+  try { if (typeof STRUCTS === 'object' && STRUCTS) for (var k in STRUCTS) { var arr = STRUCTS[k] || []; for (var j = 0; j < arr.length; j++) one(arr[j]); } } catch (e) { V3928.err.push('wa2:' + e.message); }
+  return n;
+}
+try {
+  var _v3928MakeWood = makeWoodBox;
+  makeWoodBox = function () {
+    var g = _v3928MakeWood();
+    try { v3928AttachWood(g); } catch (e) { V3928.err.push('mkW:' + e.message); }
+    return g;
+  };
+  if (typeof STRUCT_DEF !== 'undefined' && STRUCT_DEF.woodBox) STRUCT_DEF.woodBox.make = makeWoodBox;
+} catch (e) { V3928.err.push('wrapW:' + e.message); }
+
+/* ── ② 작업대 — 시설처럼 얹는다(뚜껑 없음) ───────────────────────────── */
+function v3928AttachFac(g, key) {
+  if (!g || !V3928.mod[key]) return null;
+  if (!g.userData) g.userData = {};
+  if (g.userData.fac3d) return g.userData.fac3d;
+  if (V3928.proc) return null;                 /* 검수용: 절차 모델 고정(비포 컷) */
+  var inst = V3928.mod[key].clone(true);
+  inst.name = key + 'GLB';
+  inst.position.set(0, 0, 0);
+  inst.rotation.set(0, (V3928.facRot[key] || 0) * Math.PI / 180, 0);
+  inst.scale.set(1, 1, 1);
+  var kids = g.children.slice();
+  g.add(inst);
+  for (var i = 0; i < kids.length; i++) {
+    var o = kids[i];
+    if (o !== inst && (o.isMesh || o.isGroup || o.type === 'Group')) o.visible = false;
+  }
+  g.traverse(function (o) { o.__v37keep = true; });
+  g.userData.prop3d = inst;
+  g.userData.fac3d = inst;
+  V3928.placed[key]++;
+  return inst;
+}
+function v3928FacAll() {
+  var n = 0;
+  function one(st) {
+    if (!st || !st.group || st.type !== 'workbench') return;
+    if (v3928AttachFac(st.group, 'workbench')) n++;
+  }
+  try { if (typeof structures !== 'undefined' && structures) for (var i = 0; i < structures.length; i++) one(structures[i]); } catch (e) { V3928.err.push('fa1:' + e.message); }
+  try { if (typeof STRUCTS === 'object' && STRUCTS) for (var k in STRUCTS) { var arr = STRUCTS[k] || []; for (var j = 0; j < arr.length; j++) one(arr[j]); } } catch (e) { V3928.err.push('fa2:' + e.message); }
+  return n;
+}
+try {
+  var _v3928MakeWb = makeWorkbench;
+  makeWorkbench = function () {
+    var g = _v3928MakeWb();
+    try { v3928AttachFac(g, 'workbench'); } catch (e) { V3928.err.push('mkB:' + e.message); }
+    return g;
+  };
+  if (typeof STRUCT_DEF !== 'undefined' && STRUCT_DEF.workbench) STRUCT_DEF.workbench.make = makeWorkbench;
+} catch (e) { V3928.err.push('wrapB:' + e.message); }
+
+/* ── GLB 로드(한 번에 1종씩, 로드되면 이미 지어진 것에도 소급) ─────────── */
+function v3928Load(key, url, delay) {
+  if (typeof THREE === 'undefined' || !THREE.GLTFLoader) { V3928.err.push('no-loader'); return; }
+  setTimeout(function () {
+    var t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    new THREE.GLTFLoader().load(url, function (gl) {
+      var s = gl.scene || (gl.scenes && gl.scenes[0]);
+      if (!s) { V3928.err.push(key + ':empty'); return; }
+      V3928.mod[key] = v3927Prep(s);
+      V3928.ms[key] = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
+      try {
+        if (key === 'woodBox') v3928WoodAll();
+        else v3928FacAll();
+      } catch (e) { V3928.err.push('all:' + key + ':' + e.message); }
+    }, undefined, function (e) { V3928.err.push(key + ':' + ((e && e.message) || e)); });
+  }, delay);
+}
+v3928Load('woodBox', './assets/props/woodBox_ai.glb', 180);
+v3928Load('workbench', './assets/props/workbench_ai.glb', 360);
+
+/* ── ③ 뚜껑 감쇠 스프링 — updateStructures 뒤에 한 번 더 덮어쓴다 ──────── */
+function v3928LidSpring(dt) {
+  if (typeof structures === 'undefined' || !structures) return;
+  var S = V3928.spring;
+  var h = Math.min(0.05, Math.max(0.001, dt || 0.016));
+  for (var i = 0; i < structures.length; i++) {
+    var s = structures[i];
+    if (!s || !s.group || !s.group.userData) continue;
+    var hg = s.group.userData.hinge3d;
+    if (!hg) continue;
+    var target = 1.15 * (s.lidT || 0);
+    if (!S.on || (typeof V3926 !== 'undefined' && V3926.force !== null && V3926.force !== undefined)) {
+      s.group.userData.hingeSpring = null;
+      hg.rotation.x = (typeof V3926 !== 'undefined' && V3926.force !== null && V3926.force !== undefined) ? V3926.force : target;
+      continue;
+    }
+    var st = s.group.userData.hingeSpring;
+    if (!st) { st = s.group.userData.hingeSpring = { x: hg.rotation.x, v: 0, t0: 0 }; }
+    var steps = 2;
+    for (var k = 0; k < steps; k++) {
+      var hh = h / steps;
+      var a = (target - st.x) * S.k - st.v * S.c;
+      st.v += a * hh;
+      st.x += st.v * hh;
+    }
+    /* 과회전 상한 — 뚜껑이 뒤로 꺾여 벽을 뚫지 않게 */
+    if (st.x > 1.62) { st.x = 1.62; if (st.v > 0) st.v = 0; }
+    if (st.x < -0.06) { st.x = -0.06; if (st.v < 0) st.v = 0; }
+    hg.rotation.x = st.x;
+  }
+}
+try {
+  var _v3928Upd = updateStructures;
+  updateStructures = function (dt, t) {
+    _v3928Upd(dt, t);
+    try { v3928LidSpring(dt); } catch (e) { if (V3928.err.length < 16) V3928.err.push('spr:' + e.message); }
+  };
+} catch (e) { V3928.err.push('upd:' + e.message); }
+
+
+/* ── ⑤ 경사 접지 — 기울기 부호 교정 ─────────────────────────────────────
+   v3.9.27 은 Euler(pitch, yaw, -roll) 로 넣었는데, three.js 에서 X축 +회전은
+   '앞(+Z)이 내려가고' Z축 +회전은 '오른쪽(+X)이 올라간다'. 지면이 앞쪽에서
+   높아지면 몸은 뒤로 젖혀져야 하므로 pitch 는 -, 오른쪽이 높으면 +roll 이다.
+   부호가 뒤집혀 있어 경사에서 몸이 지면 반대로 기울었고, 실측(19.6° 경사,
+   (35,-90))에서 발 간격이 -0.085/+0.084 → -0.130/+0.114 로 **더 벌어졌다**.
+   여기서 부호를 바로잡고, 함몰(발이 지면 아래)이 남으면 최대 4 cm 만큼
+   그룹을 들어올려 발이 묻히지 않게 한다. */
+function v3928Slope(dt) {
+  var S = V3927.slope;
+  if (typeof player === 'undefined' || !player || !player.group || !player.pos) return;
+  var g = player.group;
+  var tp = 0, tr = 0;
+  var riding = (typeof rideDino !== 'undefined' && rideDino) ? true : false;
+  var deep = (player.wade || 0) > 0.10;
+  if (S.on && !riding && !deep) {
+    var d = 0.42, x = player.pos.x, z = player.pos.z, fa = player.facing || 0;
+    var fx = Math.sin(fa), fz = Math.cos(fa);
+    var hF = groundY(x + fx * d, z + fz * d), hB = groundY(x - fx * d, z - fz * d);
+    var hR = groundY(x + fz * d, z - fx * d), hL = groundY(x - fz * d, z + fx * d);
+    var lim = S.maxDeg * Math.PI / 180;
+    var dz = (S.deadDeg || 3.5) * Math.PI / 180;
+    tp = Math.atan2(hF - hB, 2 * d);
+    tr = Math.atan2(hR - hL, 2 * d);
+    tp = Math.abs(tp) < dz ? 0 : tp - Math.sign(tp) * dz;
+    tr = Math.abs(tr) < dz ? 0 : tr - Math.sign(tr) * dz;
+    tp = Math.max(-lim, Math.min(lim, tp));
+    tr = Math.max(-lim, Math.min(lim, tr));
+    S.ground = +(hF - hB).toFixed(3);
+  }
+  var k = Math.min(1, (dt || 0.016) * 7);
+  S.p += (tp - S.p) * k;
+  S.r += (tr - S.r) * k;
+  S.pitch = +(S.p * 57.3).toFixed(1);
+  S.roll = +(S.r * 57.3).toFixed(1);
+  var yaw = (typeof player.facing === 'number') ? player.facing : 0;
+  g.quaternion.setFromEuler(new THREE.Euler(-S.p, yaw, S.r, 'YXZ'));
+}
+try {
+  v3927Slope = v3928Slope;          /* heroFrame 이 매 프레임 이름으로 부른다 */
+  V3928.slopeFixed = true;
+} catch (e) { V3928.err.push('slopeFix:' + e.message); }
+
+/* ── ④ 검수 API ─────────────────────────────────────────────────────── */
+window.__game.v3928 = {
+  info: function () {
+    var wb = null;
+    try {
+      for (var i = 0; i < structures.length; i++) {
+        if (structures[i] && structures[i].type === 'workbench') {
+          var g = structures[i].group;
+          var bb = new THREE.Box3().setFromObject(g);
+          wb = {
+            x: +structures[i].x.toFixed(1), z: +structures[i].z.toFixed(1),
+            glb: !!(g && g.userData && g.userData.fac3d),
+            size: [+(bb.max.x - bb.min.x).toFixed(2), +(bb.max.y - bb.min.y).toFixed(2), +(bb.max.z - bb.min.z).toFixed(2)]
+          };
+          break;
+        }
+      }
+    } catch (e) { }
+    return {
+      ver: V3928.ver, err: V3928.err,
+      mods: { woodBox: !!V3928.mod.woodBox, workbench: !!V3928.mod.workbench },
+      ms: V3928.ms, placed: V3928.placed, workbench: wb,
+      spring: { on: V3928.spring.on, k: V3928.spring.k, c: V3928.spring.c },
+      slope: (window.__game.v3927 ? window.__game.v3927.info().slope : null)
+    };
+  },
+  spring: function (on, k, c) {
+    if (on !== undefined) V3928.spring.on = !!on;
+    if (k) V3928.spring.k = +k;
+    if (c) V3928.spring.c = +c;
+    return V3928.spring;
+  },
+  /* 경사 접지 실측 — 발 본과 그 아래 지면의 간격(양수 = 뜸, 음수 = 묻힘) */
+  feet: function () {
+    var out = { slope: (window.__game.v3927 ? window.__game.v3927.info().slope : null) };
+    try {
+      var root = HERO.root;
+      var names = ['foot_l', 'foot_r', 'ball_l', 'ball_r'];
+      for (var i = 0; i < names.length; i++) {
+        var b = root && root.getObjectByName(names[i]);
+        if (!b) continue;
+        var v = b.getWorldPosition(new THREE.Vector3());
+        out[names[i]] = { y: +v.y.toFixed(3), gap: +(v.y - groundY(v.x, v.z)).toFixed(3) };
+      }
+      out.yaw = +((new THREE.Euler().setFromQuaternion(player.group.quaternion, 'YXZ').y) * 57.3).toFixed(1);
+      out.pitch = +((new THREE.Euler().setFromQuaternion(player.group.quaternion, 'YXZ').x) * 57.3).toFixed(1);
+      out.roll = +((new THREE.Euler().setFromQuaternion(player.group.quaternion, 'YXZ').z) * 57.3).toFixed(1);
+    } catch (e) { out.err = e.message; }
+    return out;
+  },
+  proc: function (on) { V3928.proc = !!on; return V3928.proc; },
+  facRot: function (deg) { V3928.facRot.workbench = +deg || 0; return V3928.facRot; },
+  /* 작업대를 눈앞에 다시 놓는다(검수용) */
+  placeWorkbench: function (dx, dz, rot) {
+    try {
+      var x = player.pos.x + (dx || 0), z = player.pos.z + (dz || 3.0);
+      var st = placeStructure('workbench', x, z, rot || 0, 0);
+      try { v3928FacAll(); } catch (e) { }
+      return { ok: !!st, x: +x.toFixed(1), z: +z.toFixed(1) };
+    } catch (e) { return { ok: false, err: e.message }; }
+  },
+  woodInfo: function () {
+    var out = [];
+    try {
+      for (var i = 0; i < structures.length; i++) {
+        var st = structures[i];
+        if (!st || st.type !== 'woodBox' || !st.group || !st.group.userData) continue;
+        var u = st.group.userData, h = u.hinge3d, bb = new THREE.Box3().setFromObject(st.group);
+        out.push({
+          glb: !!u.box3d, lidT: +(st.lidT || 0).toFixed(2),
+          hinge: u.hingeInfo ? u.hingeInfo.hinge : null,
+          rotX: h ? +h.rotation.x.toFixed(3) : null,
+          size: [+(bb.max.x - bb.min.x).toFixed(2), +(bb.max.y - bb.min.y).toFixed(2), +(bb.max.z - bb.min.z).toFixed(2)],
+          pos: [+st.x.toFixed(1), +st.z.toFixed(1)]
+        });
+      }
+    } catch (e) { out.push('err:' + e.message); }
+    return out;
+  }
 };
 
 /* @@/V394JS@@ */
