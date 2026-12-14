@@ -3290,7 +3290,7 @@ body.targeting .toasts{top:calc(env(safe-area-inset-top) + 172px) !important}
       </div>
       <div class="startSaveLine" id="startSaveLine"><span>저장 없음 · 새로 시작해요</span></div>
     </div>
-    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.26 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
+    <div class="startFoot" id="startFoot">WILD LIFE · v3.9.27 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · 빨간 예고선은 구르기로 피하기</div>
   </div>
 
   <div class="slotPanel" id="slotPanel">
@@ -45724,7 +45724,7 @@ try {
 (function () {
   var f = $id('startFoot');
   if (!f) return;
-  f.innerHTML = 'WILD LIFE · v3.9.26 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
+  f.innerHTML = 'WILD LIFE · v3.9.27 &nbsp;|&nbsp; 조이스틱으로 걷고 <b>오른쪽 큰 버튼은 공격</b> · 작은 버튼은 채집·상호작용 · <b>점프</b>는 오른쪽 위 버튼/Space';
 })();
 
 /* ── 8) 검수 API ─────────────────────────────────────────────── */
@@ -54219,6 +54219,236 @@ window.__game.v3926 = {
     }
     return n;
   }
+};
+
+/* ==========================================================================
+   🧰 v3.9.27 — 남은 상자 등급 2종(금속 박스·고급 박스) 힌지 GLB + 경사면 접지 + 국자 그릇 재건
+   --------------------------------------------------------------------------
+   ① 상자 GLB 2종 (v3.9.26 나무 상자와 같은 '월드 bbox → 로컬 → attach' 힌지 규약)
+      · assets/props/metalBox_ai.glb   1.06 × 0.80 × 0.65 m · 15,310 tri · 1024² JPEG (1.52 MB)
+      · assets/props/premiumBox_ai.glb 1.24 × 0.82 × 0.76 m · 17,283 tri · 1024² JPEG (1.59 MB)
+      뚜껑(chest_lid)은 Blender 에서 이음선 z 에서 bisect 로 분리하고 원점을 '뒤쪽 위 모서리'에
+      두었다. 인게임 힌지는 v3926 과 똑같이 다시 계산한다(노드 행렬 불신).
+      절차 상자는 visible=false 로 남겨 로딩 실패 시 폴백.
+   ② 국자(ladle) — v3.9.26 탑뷰에서 윗부분이 뚫려 보인 원인은 그릇 표면의 미세 구멍
+      1,083개(경계 루프 560개)였다. 구멍을 다 메우면 입구까지 막혀 '속이 찬 타원'이 되므로,
+      손잡이는 원본에서 z 0.162 아래만 남기고 그릇은 타원체 차집합 + 입구 컷으로 새로 만들어
+      이었다(벽 두께 3.4 mm, 입구 깊이 0.046 m). 에셋 교체만 하고 코드는 그대로 둔다.
+   ③ 경사면 접지 — 캐릭터 그룹을 지형 법선에 맞춰 최대 13° 기울이고(부드럽게 보간),
+      경사면에서 몸이 묻히거나 뜨던 정도를 줄인다. 물·탑승·비행 중에는 끈다.
+   ========================================================================== */
+var V3927 = {
+  ver: '3.9.27', err: [], ms: {}, mod: { metalBox: null, premiumBox: null },
+  placed: 0, slope: { on: true, maxDeg: 10, deadDeg: 3.5, p: 0, r: 0, pitch: 0, roll: 0, ground: 0 }
+};
+
+/* ── ① 상자 GLB ────────────────────────────────────────────────────────── */
+function v3927Prep(root) {
+  root.traverse(function (o) {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+    var list = Array.isArray(o.material) ? o.material : [o.material], i;
+    for (i = 0; i < list.length; i++) {
+      var m = list[i];
+      if (!m) continue;
+      if (!m.userData._v3927) { var c = m.clone(); c.userData._v3927 = 1; if (Array.isArray(o.material)) o.material[i] = c; else o.material = c; m = c; }
+      if (m.metalness !== undefined) m.metalness = 0;
+      if (m.roughness !== undefined) m.roughness = 0.88;
+      if (m.map) { if (THREE.LinearEncoding !== undefined) m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; m.map.needsUpdate = true; }
+      m.needsUpdate = true;
+    }
+  });
+  return root;
+}
+function v3927Attach(g, kind) {
+  var src = V3927.mod[kind];
+  if (!g || !src) return null;
+  if (!g.userData) g.userData = {};
+  if (g.userData.noGLB) return null;                  /* 검수용 비포 컷: 절차 모델 고정 */
+  if (g.userData.box3d) return g.userData.box3d;      /* 이미 다른 상자 모델이 붙었다 */
+  var inst = src.clone(true);
+  inst.name = kind + 'GLB';
+  inst.position.set(0, 0, 0); inst.rotation.set(0, 0, 0); inst.scale.set(1, 1, 1);
+  var kids = g.children.slice();
+  g.add(inst);
+  for (var i = 0; i < kids.length; i++) {
+    var o = kids[i];
+    if (o !== inst && (o.isMesh || o.isGroup)) o.visible = false;   /* 절차 모델은 폴백으로 숨김 */
+  }
+  g.traverse(function (o) { o.__v37keep = true; });
+  g.userData.prop3d = inst;
+  g.userData.box3d = inst;
+  g.userData.boxKind = kind;
+
+  var lid = null;
+  inst.traverse(function (o) { if (!lid && o.name === 'chest_lid') lid = o; });
+  if (lid) {
+    g.updateMatrixWorld(true);
+    var box = new THREE.Box3().setFromObject(lid);
+    var inv = new THREE.Matrix4().copy(inst.matrixWorld).invert();
+    box.applyMatrix4(inv);
+    var hinge = new THREE.Vector3((box.min.x + box.max.x) * 0.5, box.min.y, box.max.z);
+    var pivot = new THREE.Group();
+    pivot.name = 'boxHinge';
+    inst.add(pivot); inst.updateMatrixWorld(true); pivot.updateMatrixWorld(true);
+    pivot.position.copy(hinge);
+    pivot.updateMatrixWorld(true);
+    pivot.attach(lid);
+    pivot.rotation.x = 0;
+    g.userData.hinge3d = pivot;
+    g.userData.hingeInfo = { hinge: [+hinge.x.toFixed(3), +hinge.y.toFixed(3), +hinge.z.toFixed(3)], kind: kind };
+  }
+  V3927.placed++;
+  return inst;
+}
+var V3927_KIND = { metalBox: 'metalBox', premiumBox: 'premiumBox' };
+function v3927BoxAll() {
+  var n = 0;
+  function one(st) {
+    if (!st || !st.group) return;
+    var k = V3927_KIND[st.type];
+    if (!k) return;
+    if (v3927Attach(st.group, k)) n++;
+  }
+  try { if (typeof structures !== 'undefined' && structures) for (var i = 0; i < structures.length; i++) one(structures[i]); } catch (e) { V3927.err.push('ba1:' + e.message); }
+  try { if (typeof STRUCTS === 'object' && STRUCTS) for (var k2 in STRUCTS) { var arr = STRUCTS[k2] || []; for (var j = 0; j < arr.length; j++) one(arr[j]); } } catch (e) { V3927.err.push('ba2:' + e.message); }
+  return n;
+}
+try {
+  var _v3927MakeMetal = makeMetalBox;
+  makeMetalBox = function () {
+    var g = _v3927MakeMetal();
+    try { v3927Attach(g, 'metalBox'); } catch (e) { V3927.err.push('mk1:' + e.message); }
+    return g;
+  };
+  if (typeof STRUCT_DEF !== 'undefined' && STRUCT_DEF.metalBox) STRUCT_DEF.metalBox.make = makeMetalBox;
+  var _v3927MakePrem = makePremiumBox;
+  makePremiumBox = function () {
+    var g = _v3927MakePrem();
+    try { v3927Attach(g, 'premiumBox'); } catch (e) { V3927.err.push('mk2:' + e.message); }
+    return g;
+  };
+  if (typeof STRUCT_DEF !== 'undefined' && STRUCT_DEF.premiumBox) STRUCT_DEF.premiumBox.make = makePremiumBox;
+} catch (e) { V3927.err.push('mk:' + e.message); }
+
+try {
+  if (typeof THREE !== 'undefined' && THREE.GLTFLoader) {
+    var _ld = function (kind, file, delay) {
+      setTimeout(function () {
+        var t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+        new THREE.GLTFLoader().load(file, function (gl) {
+          var s = gl.scene || (gl.scenes && gl.scenes[0]);
+          if (!s) { V3927.err.push(kind + ':empty'); return; }
+          V3927.mod[kind] = v3927Prep(s);
+          V3927.ms[kind] = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
+          try { v3927BoxAll(); } catch (e) { V3927.err.push('all:' + e.message); }
+        }, undefined, function (e) { V3927.err.push(kind + ':' + ((e && e.message) || e)); });
+      }, delay);
+    };
+    _ld('metalBox', './assets/props/metalBox_ai.glb', 220);
+    _ld('premiumBox', './assets/props/premiumBox_ai.glb', 420);
+  } else V3927.err.push('no-loader');
+} catch (e) { V3927.err.push('load:' + e.message); }
+
+/* ── ③ 경사면 접지 — 그룹을 지형 법선 쪽으로 기울인다 ─────────────────── */
+var _v3927Frame = heroFrame;
+heroFrame = function (dt) {
+  _v3927Frame(dt);
+  try { v3927Slope(dt); } catch (e) { if (V3927.err.length < 12) V3927.err.push('slope:' + e.message); }
+};
+function v3927Slope(dt) {
+  var S = V3927.slope;
+  if (typeof player === 'undefined' || !player || !player.group || !player.pos) return;
+  var g = player.group;
+  var tp = 0, tr = 0;
+  var riding = (typeof rideDino !== 'undefined' && rideDino) ? true : false;
+  var deep = (player.wade || 0) > 0.10;
+  if (S.on && !riding && !deep) {
+    var d = 0.42, x = player.pos.x, z = player.pos.z, fa = player.facing || 0;
+    var fx = Math.sin(fa), fz = Math.cos(fa);
+    var hF = groundY(x + fx * d, z + fz * d), hB = groundY(x - fx * d, z - fz * d);
+    var hR = groundY(x + fz * d, z - fx * d), hL = groundY(x - fz * d, z + fx * d);
+    var lim = S.maxDeg * Math.PI / 180;
+    var dz = (S.deadDeg || 3.5) * Math.PI / 180;   /* 평지 잔물결(모래·잔디 요철)은 무시 */
+    tp = Math.atan2(hF - hB, 2 * d);
+    tr = Math.atan2(hR - hL, 2 * d);
+    tp = Math.abs(tp) < dz ? 0 : tp - Math.sign(tp) * dz;
+    tr = Math.abs(tr) < dz ? 0 : tr - Math.sign(tr) * dz;
+    tp = Math.max(-lim, Math.min(lim, tp));
+    tr = Math.max(-lim, Math.min(lim, tr));
+    S.ground = +(hF - hB).toFixed(3);
+  }
+  var k = Math.min(1, (dt || 0.016) * 7);
+  S.p += (tp - S.p) * k;
+  S.r += (tr - S.r) * k;
+  S.pitch = +(S.p * 57.3).toFixed(1);
+  S.roll = +(S.r * 57.3).toFixed(1);
+  var yaw = (typeof player.facing === 'number') ? player.facing : 0;
+  g.quaternion.setFromEuler(new THREE.Euler(S.p, yaw, -S.r, 'YXZ'));
+}
+
+/* ── 검수 API ─────────────────────────────────────────────────────────── */
+window.__game.v3927 = {
+  info: function () {
+    return {
+      ver: V3927.ver, err: V3927.err,
+      mods: { metalBox: !!V3927.mod.metalBox, premiumBox: !!V3927.mod.premiumBox },
+      ms: V3927.ms, placed: V3927.placed,
+      slope: { on: V3927.slope.on, pitch: V3927.slope.pitch, roll: V3927.slope.roll,
+               maxDeg: V3927.slope.maxDeg, dH: V3927.slope.ground }
+    };
+  },
+  boxInfo: function () {
+    var out = [];
+    try {
+      for (var i = 0; i < structures.length; i++) {
+        var st = structures[i];
+        if (!st || !st.group || !st.group.userData || !st.group.userData.box3d) continue;
+        var u = st.group.userData, h = u.hinge3d, lid = h ? h.children[0] : null;
+        st.group.updateMatrixWorld(true);
+        var hw = new THREE.Vector3(); if (h) h.getWorldPosition(hw);
+        var lb = lid ? new THREE.Box3().setFromObject(lid) : null;
+        var bb = new THREE.Box3().setFromObject(st.group);
+        out.push({
+          type: st.type, kind: u.boxKind, lidT: +(st.lidT || 0).toFixed(2),
+          rotX: h ? +h.rotation.x.toFixed(3) : null,
+          hingeLocal: u.hingeInfo ? u.hingeInfo.hinge : null,
+          hingeW: h ? [+hw.x.toFixed(2), +hw.y.toFixed(2), +hw.z.toFixed(2)] : null,
+          lidSize: lb ? [+(lb.max.x - lb.min.x).toFixed(2), +(lb.max.y - lb.min.y).toFixed(2), +(lb.max.z - lb.min.z).toFixed(2)] : null,
+          size: [+(bb.max.x - bb.min.x).toFixed(2), +(bb.max.y - bb.min.y).toFixed(2), +(bb.max.z - bb.min.z).toFixed(2)],
+          pos: [+st.x.toFixed(1), +st.z.toFixed(1)]
+        });
+      }
+    } catch (e) { out.push('err:' + e.message); }
+    return out;
+  },
+  lid: function (t) {
+    var n = 0;
+    for (var i = 0; i < structures.length; i++) {
+      var s2 = structures[i];
+      if (s2 && s2.group && s2.group.userData && s2.group.userData.box3d) { s2.lidT = t; n++; }
+    }
+    try { v3926LidTick(); } catch (e) { }
+    return { n: n, t: t };
+  },
+  /* 검수용 — 플레이어 앞에 상자를 놓는다(세이브에도 들어가므로 검수 전용)
+     proc=true 면 그 상자만 절차 모델로 놓는다(비포/애프터 같은 카메라 비교용) */
+  place: function (type, dx, dz, proc) {
+    try {
+      var x = player.pos.x + (dx || 0), z = player.pos.z + (dz || 2.2);
+      var yaw = (typeof player.facing === 'number') ? player.facing : 0;
+      var save = V3927.mod[type];
+      if (proc) V3927.mod[type] = null;
+      var st = placeStructure(type, x, z, yaw, 0);
+      V3927.mod[type] = save;
+      if (proc && st && st.group) st.group.userData.noGLB = true;
+      if (!proc) { try { v3927BoxAll(); } catch (e) { } }
+      return { ok: !!st, type: type, x: +x.toFixed(1), z: +z.toFixed(1), proc: !!proc };
+    } catch (e) { return { ok: false, err: e.message }; }
+  },
+  hAt: function (x, z) { try { return +groundY(x, z).toFixed(3); } catch (e) { return null; } },
+  slopeOn: function (v) { V3927.slope.on = !!v; return V3927.slope.on; },
+  maxDeg: function (d) { if (d) V3927.slope.maxDeg = +d; return V3927.slope.maxDeg; }
 };
 
 /* @@/V394JS@@ */
