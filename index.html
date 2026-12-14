@@ -54943,11 +54943,11 @@ function v3929BladeTex() {
   function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
 
   /* 흐름장 — 16×16 격자에 방향을 심고 이중선형으로 읽는다(타일 이음매 없음) */
-  var FG = 16, flow = new Float32Array(FG * FG);
+  var FG = 9, flow = new Float32Array(FG * FG);
   for (var j = 0; j < FG; j++) {
     for (var i = 0; i < FG; i++) {
       var fv = v3929Aniso(i / FG, j / FG, 2, 2, 2, 909);
-      flow[j * FG + i] = (fv - 0.5) * 3.4 + 0.55;
+      flow[j * FG + i] = (fv - 0.5) * 2.9 + 0.55;
     }
   }
   function flowAt(u, v) {
@@ -54993,8 +54993,8 @@ function v3929BladeTex() {
   var N = 6800;
   for (var n = 0; n < N; n++) {
     var x0 = rnd() * S, y0 = rnd() * S;
-    var ang = flowAt(x0 / S, y0 / S) + (rnd() - 0.5) * 0.50;
-    var len = 17 + rnd() * 54;
+    var ang = flowAt(x0 / S, y0 / S) + (rnd() - 0.5) * 0.95;
+    var len = 14 + rnd() * 46;
     var wid = 2.0 + rnd() * 3.4;
     var bend = (rnd() - 0.5) * len * 0.55;
     var tone = 0.80 + rnd() * 0.34;
@@ -55092,7 +55092,7 @@ function v3929Body() {
   L.push('_gr29 = mix(_gr29, _gr29 * vec3(0.965, 0.995, 1.020), _cloud * 0.55);');
   /* 볕 받는 면만 따뜻하게, 그늘면은 살짝 청록으로 */
   L.push('float _sunW29 = smoothstep(-0.12, 0.62, dot(normalize(vNormal), uSun25));');
-  L.push('_gr29 *= mix(vec3(0.930, 0.990, 1.012), vec3(1.055, 1.030, 0.918), _sunW29 * 0.85);');
+  L.push('_gr29 *= mix(vec3(0.930, 0.990, 1.012), vec3(1.055, 1.030, 0.918), _sunW29 * 0.55);');
   /* ─ 흙길·캠프 흙 ────────────────────────────────────────────── */
   L.push('float _rim29 = smoothstep(0.12, 0.32, _fld29) * (1.0 - _path29) * _gw29;');
   L.push('_gr29 = mix(_gr29, _gr29 * vec3(0.880, 0.940, 0.870), _rim29 * 0.55);');
